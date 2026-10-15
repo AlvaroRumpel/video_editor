@@ -1,0 +1,423 @@
+{
+ "marca": "dark-historia",
+ "aspecto": "16:9",
+ "modo": "doc",
+ "mapa": {
+  "arquivo": "assets/mapa.png",
+  "pontos": {
+   "cabo": [
+    120,
+    1100
+   ],
+   "abrolhos": [
+    1300,
+    800
+   ],
+   "batavia": [
+    1250,
+    300
+   ],
+   "ny": [
+    200,
+    300
+   ]
+  },
+  "w": 1600,
+  "h": 1200
+ },
+ "cenas": [
+  {
+   "id": "c01",
+   "tipo": "doc",
+   "fundo": "escuro",
+   "palco": {
+    "tipo": "mapa"
+   },
+   "dur": 16,
+   "dur_piso": true,
+   "beats": [
+    {
+     "faz": "tema",
+     "modelo": "rota_mapa",
+     "s": 0.5,
+     "tid": "c01-t0",
+     "trajetos": [
+      {
+       "de": "ny",
+       "para": "batavia",
+       "via": [
+        "abrolhos"
+       ],
+       "ate": 0.7,
+       "rotulo": "Mary Celeste"
+      },
+      {
+       "de": "ny",
+       "para": "abrolhos",
+       "rotulo": "Dei Gratia"
+      }
+     ]
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "regua",
+     "s": 3.2,
+     "texto": "400 milhas",
+     "sobre": "mapa",
+     "ponto": "abrolhos"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "nuvem_chuva",
+     "s": 6.5,
+     "sobre": "navio"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "bussola",
+     "s": 10.0,
+     "sobre": "mapa",
+     "ponto": "batavia"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "interrogacao",
+     "s": 12.5,
+     "sobre": "tela",
+     "lado": "dir"
+    }
+   ],
+   "saida": {
+    "transicao": "fade",
+    "dur": 0.3
+   }
+  },
+  {
+   "id": "c02",
+   "tipo": "doc",
+   "fundo": "escuro",
+   "palco": {
+    "tipo": "imagem",
+    "arquivo": "assets/foto.png"
+   },
+   "dur": 16,
+   "dur_piso": true,
+   "beats": [
+    {
+     "faz": "tema",
+     "modelo": "corte_brigue",
+     "var": "luzes",
+     "rotulos": [
+      "cabine",
+      "alojamentos",
+      "despensa"
+     ],
+     "s": 0.5,
+     "tid": "c02-t0",
+     "segue": true,
+     "lado": "dir"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "mala",
+     "s": 2.0,
+     "lado": "esq"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "calendario",
+     "s": 5.0,
+     "texto": "6",
+     "lado": "esq"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "jornal",
+     "s": 8.0,
+     "texto": "Extra",
+     "lado": "esq"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "carimbo",
+     "s": 11.0,
+     "texto": "inquérito",
+     "lado": "esq"
+    }
+   ],
+   "saida": {
+    "transicao": "fade",
+    "dur": 0.3
+   }
+  },
+  {
+   "id": "c03",
+   "tipo": "doc",
+   "fundo": "escuro",
+   "palco": {
+    "tipo": "escuro"
+   },
+   "dur": 16,
+   "dur_piso": true,
+   "beats": [
+    {
+     "faz": "tema",
+     "modelo": "corte_brigue",
+     "var": "agua",
+     "rotulos": [
+      "1 m"
+     ],
+     "s": 0.0,
+     "continua": "c02-t0",
+     "fim": 9.0,
+     "lado": "dir"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "barril",
+     "s": 3.0,
+     "lado": "esq"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "check",
+     "s": 6.0,
+     "lado": "esq"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "cadeado",
+     "s": 9.0,
+     "lado": "esq"
+    }
+   ],
+   "saida": {
+    "transicao": "fade",
+    "dur": 0.3
+   }
+  },
+  {
+   "id": "c04",
+   "tipo": "doc",
+   "fundo": "escuro",
+   "palco": {
+    "tipo": "escuro"
+   },
+   "dur": 16,
+   "dur_piso": true,
+   "beats": [
+    {
+     "faz": "tema",
+     "modelo": "linha_tempo",
+     "s": 0.5,
+     "tid": "c04-t0",
+     "lado": "centro",
+     "marcos": [
+      {
+       "data": "1872",
+       "t": "o navio"
+      },
+      {
+       "data": "1873",
+       "t": "o inquérito"
+      },
+      {
+       "data": "1884",
+       "t": "o conto"
+      },
+      {
+       "data": "2007",
+       "t": "a explicação"
+      }
+     ]
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "ampulheta",
+     "s": 2.0,
+     "lado": "esq"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "martelo",
+     "s": 5.0,
+     "lado": "dir"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "relogio",
+     "s": 9.0,
+     "lado": "esq"
+    }
+   ],
+   "saida": {
+    "transicao": "fade",
+    "dur": 0.3
+   }
+  },
+  {
+   "id": "c05",
+   "tipo": "doc",
+   "fundo": "escuro",
+   "palco": {
+    "tipo": "escuro"
+   },
+   "dur": 16,
+   "dur_piso": true,
+   "beats": [
+    {
+     "faz": "tema",
+     "modelo": "tribunal",
+     "s": 0.3,
+     "tid": "c05-t0",
+     "lado": "esq",
+     "rotulos": [
+      "pagamento",
+      "suspeita"
+     ]
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "moeda",
+     "s": 2.0,
+     "lado": "dir",
+     "texto": "46 mil"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "caveira",
+     "s": 5.0,
+     "lado": "dir"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "lupa",
+     "s": 8.0,
+     "lado": "dir"
+    }
+   ],
+   "saida": {
+    "transicao": "fade",
+    "dur": 0.3
+   }
+  },
+  {
+   "id": "c06",
+   "tipo": "doc",
+   "fundo": "escuro",
+   "palco": {
+    "tipo": "escuro"
+   },
+   "dur": 16,
+   "dur_piso": true,
+   "beats": [
+    {
+     "faz": "tema",
+     "modelo": "seguro",
+     "s": 0.3,
+     "tid": "c06-t0",
+     "lado": "centro",
+     "valor": "US$ 46 mil",
+     "fatias": 6,
+     "rotulos": [
+      "salvadores",
+      "o resto"
+     ]
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "telegrama",
+     "s": 2.0,
+     "lado": "esq"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "bandeira",
+     "s": 5.0,
+     "texto": "pirata",
+     "lado": "esq"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "bandeira",
+     "s": 8.0,
+     "texto": "eua",
+     "lado": "esq"
+    }
+   ],
+   "saida": {
+    "transicao": "fade",
+    "dur": 0.3
+   }
+  },
+  {
+   "id": "c07",
+   "tipo": "doc",
+   "fundo": "escuro",
+   "palco": {
+    "tipo": "escuro"
+   },
+   "dur": 16,
+   "dur_piso": true,
+   "beats": [
+    {
+     "faz": "tema",
+     "modelo": "barris_contador",
+     "s": 0.3,
+     "tid": "c07-t0",
+     "lado": "centro",
+     "valor": 1701,
+     "legenda": "barris de álcool",
+     "destaque": 9
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "vento",
+     "s": 2.0,
+     "lado": "esq"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "ondas",
+     "s": 5.0,
+     "lado": "esq"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "relampago",
+     "s": 8.0,
+     "lado": "esq"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "navio",
+     "s": 11.0,
+     "lado": "esq"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "bandeira",
+     "s": 13.5,
+     "texto": "britânica",
+     "lado": "esq"
+    }
+   ],
+   "saida": {
+    "transicao": "fade",
+    "dur": 0.3
+   }
+  },
+  {
+   "id": "c901",
+   "tipo": "telafinal",
+   "fundo": "escuro",
+   "dur": 3,
+   "dur_piso": true,
+   "textos": {
+    "prox": "Próxima história",
+    "inscreva": "inscreva-se",
+    "video": "próximo vídeo"
+   }
+  }
+ ]
+}

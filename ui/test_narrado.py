@@ -1084,3 +1084,222 @@ def test_ritmo_conta_o_fim_da_acao():
     beats = [{"faz": "acao", "modelo": "telegrama", "s": 0.3}]          # anima até 4.1 s
     assert narrado.ritmo("c01", beats, 8.0) == []
     assert narrado.ritmo("c01", [{"faz": "data", "s": 0.3}], 8.0) == ["c01: 0.3–8.0 s sem beat"]
+
+
+# ---------- beats `detalhe` e `tema` (spec 2026-10-15)
+
+def _ep_tema():
+    """c01 (mapa, 9 s) e c02 (escuro): tokens de c01 em 0,5 s cada, como em _ep_doc."""
+    ep = _ep_doc()
+    ep["cenas"][0]["beats"] = [
+        {"faz": "tema", "modelo": "rota_mapa", "de": "cena", "ate": "fim",
+         "trajetos": [{"de": "cabo", "para": "abrolhos", "ate": 0.7, "rotulo": {"pt": "Mary Celeste"}}]},
+        {"em": "chegaram", "faz": "detalhe", "modelo": "nuvem_chuva", "sobre": "navio", "dur": 2.5},
+        {"em": "trezentas", "faz": "detalhe", "modelo": "regua", "texto": {"pt": "300"}, "sobre": "mapa", "ponto": "abrolhos"}]
+    ep["cenas"][1]["texto"]["pt"] = "Ninguém viu a explosão de perto."
+    ep["cenas"][1]["fundo"] = {"tipo": "escuro"}
+    ep["cenas"][1]["beats"] = [{"em": "explosão", "faz": "detalhe", "modelo": "relampago", "lado": "dir"}]
+    return ep
+
+
+_N_ERROS = iter(range(10_000))
+
+
+def _erros(tmp_path, ep, lang="pt"):
+    p = _proj(tmp_path / f"e{next(_N_ERROS)}", ep)
+    return [e["motivo"] for e in narrado.validar(narrado.ler(p), p, lang)]
+
+
+def test_validar_tema_e_detalhe_ok(tmp_path):
+    assert _erros(tmp_path, _ep_tema()) == []
+
+
+def test_icones_do_python_sao_os_24_do_spec():
+    assert len(narrado.ICONES) == 24 and len(set(narrado.ICONES)) == 24
+    for nome in ("nuvem_chuva", "relampago", "ondas", "vento", "caveira", "carimbo", "calendario", "regua", "lupa", "balanca",
+                 "martelo", "telegrama", "bandeira", "bussola", "ampulheta", "interrogacao", "moeda", "barril", "mala",
+                 "jornal", "relogio"):
+        assert nome in narrado.ICONES
+
+
+@pytest.mark.parametrize("mut, trecho", [
+    (lambda b: b.update(modelo="tsunami"), "ícone desconhecido: 'tsunami'"),
+    (lambda b: b.update(em="baleia"), "palavra 'baleia' não está no texto"),
+    (lambda b: b.update(dur=5), "dur precisa estar entre 1,5 e 3 s"),
+    (lambda b: b.update(dur=1), "dur precisa estar entre 1,5 e 3 s"),
+    (lambda b: b.update(sobre="ceu"), "sobre inválido"),
+    (lambda b: b.update(lado="cima"), "lado inválido"),
+    (lambda b: b.update(escala=3), "escala precisa estar entre 0,6 e 1,6"),
+    (lambda b: b.update(texto={"pt": "x" * 25}), "texto do detalhe"),
+    (lambda b: b.update(sobre="mapa"), "sobre mapa precisa de ponto"),
+    (lambda b: b.update(sobre="mapa", ponto="ilha"), "ponto 'ilha' não existe no mapa"),
+    (lambda b: b.update(alvo=9), "alvo precisa ser índice"),
+])
+def test_validar_detalhe_erros(tmp_path, mut, trecho):
+    ep = _ep_tema()
+    mut(ep["cenas"][0]["beats"][1])
+    assert any(trecho in m for m in _erros(tmp_path, ep)), _erros(tmp_path, ep)
+
+
+def test_validar_detalhe_sobre_mapa_exige_fundo_mapa(tmp_path):
+    ep = _ep_tema()
+    ep["cenas"][0]["fundo"] = {"tipo": "escuro"}
+    erros = _erros(tmp_path, ep)
+    assert any("sobre mapa só em cena com fundo mapa" in m for m in erros)
+    assert any("rota_mapa só em cena com fundo mapa" in m for m in erros)
+
+
+def test_validar_detalhe_sobre_navio_exige_tema_na_cena(tmp_path):
+    ep = _ep_tema()
+    ep["cenas"][1]["beats"][0].update(sobre="navio")
+    assert any("sobre navio exige um tema" in m for m in _erros(tmp_path, ep))
+    ep["cenas"][0]["beats"][0]["ate"] = "c02"                   # o tema atravessa c02: agora há navio lá
+    assert not any("sobre navio" in m for m in _erros(tmp_path, ep))
+
+
+@pytest.mark.parametrize("mut, trecho", [
+    (lambda b: b.update(modelo="furacao"), "modelo de tema desconhecido: 'furacao'"),
+    (lambda b: b.update(modelo="tribunal", var="x"), "var 'x' inválida para tribunal"),
+    (lambda b: b.update(lado="topo"), "lado inválido"),
+    (lambda b: b.update(de="baleia"), "de: palavra 'baleia'"),
+    (lambda b: b.update(ate="baleia"), "ate: palavra 'baleia'"),
+    (lambda b: b.update(de="chegaram", ate="junho"), "ate: palavra 'junho'"),            # antes do `de`
+    (lambda b: b.update(ate="c09"), "ate: cena 'c09' não existe"),
+    (lambda b: b.update(ate="c01"), "ate: c01 precisa ser uma cena posterior"),
+    (lambda b: b.update(trajetos=[{"de": "cabo", "para": "ilha"}]), "trajeto: ponto 'ilha'"),
+    (lambda b: b.update(trajetos=[{"de": "cabo", "para": "abrolhos", "ate": 2}]), "trajeto.ate"),
+    (lambda b: b.pop("trajetos"), "rota_mapa precisa de trajetos"),
+    (lambda b: b.update(modelo="linha_tempo", trajetos=None), "linha_tempo precisa de marcos"),
+    (lambda b: b.update(modelo="linha_tempo", marcos=[{"data": "1872"}]), "marcos precisa ser lista de 2 a 6"),
+    (lambda b: b.update(modelo="barris_contador", valor=0), "valor dos barris"),
+    (lambda b: b.update(modelo="barris_contador", valor=9, destaque=20), "destaque precisa ser inteiro"),
+    (lambda b: b.update(modelo="seguro", valor="x" * 30), "valor do seguro"),
+    (lambda b: b.update(modelo="seguro", valor="US$ 1", fatias=1), "fatias precisa ser inteiro entre 2 e 12"),
+    (lambda b: b.update(modelo="tribunal", rotulos=["a", "b", "c", "d"]), "rotulos precisa ser lista de até 3"),
+])
+def test_validar_tema_erros(tmp_path, mut, trecho):
+    ep = _ep_tema()
+    mut(ep["cenas"][0]["beats"][0])
+    assert any(trecho in m for m in _erros(tmp_path, ep)), _erros(tmp_path, ep)
+
+
+def test_validar_tema_alias_e_variantes(tmp_path):
+    ep = _ep_tema()
+    ep["cenas"][0]["beats"][0]["modelo"] = "tempestade_rota"
+    assert _erros(tmp_path, ep) == []
+    ep = _ep_tema()
+    ep["cenas"][1]["beats"].append({"faz": "tema", "modelo": "corte_brigue", "var": "agua", "lado": "esq"})
+    assert _erros(tmp_path, ep) == []
+
+
+def test_validar_tema_de_e_ate_por_palavra(tmp_path):
+    ep = _ep_tema()
+    ep["cenas"][0]["beats"][0].update(de="junho", ate="chegaram")
+    assert _erros(tmp_path, ep) == []
+
+
+def test_resolver_tema_de_cena_de_palavra_e_ate_palavra():
+    ep = _ep_tema()
+    c = ep["cenas"][0]
+    b = narrado.resolver_beats(c, "pt", _palavras(ep))
+    assert b[0]["s"] == narrado.TEMA_ENTRA and "fim" not in b[0] and b[0]["tid"] == "c01-t0"
+    assert b[1]["s"] == 4.0 and b[2]["s"] == 3.0            # "chegaram" = token 8, "trezentas" = 6
+    c["beats"][0].update(de="junho", ate="chegaram")
+    b = narrado.resolver_beats(c, "pt", _palavras(ep))
+    assert b[0]["s"] == 0.5 and b[0]["fim"] == 4.4          # fim = fim da palavra "chegaram" (token 8: 4.0 + 0.4)
+
+
+def test_tema_sem_de_nao_desloca_o_inicio_dos_beats_sem_em():
+    ep = _ep_doc()
+    ep["cenas"][0]["beats"] = [{"faz": "tema", "modelo": "tribunal"}, {"faz": "data", "t": {"pt": "x"}}]
+    b = narrado.resolver_beats(ep["cenas"][0], "pt", _palavras(ep))
+    assert b[1]["s"] == 0.0                                  # 1º beat com início implícito: início da fala
+
+
+def test_expandir_temas_atravessa_cenas():
+    ep = _ep_tema()
+    ep["cenas"][0]["beats"][0]["ate"] = "c02"
+    pal = _palavras(ep)
+    res = {c["id"]: narrado.resolver_beats(c, "pt", pal) if c.get("beats") else [] for c in ep["cenas"]}
+    assert narrado.expandir_temas(ep, "pt", res, {"c01": 9.0, "c02": 3.0}) == []     # 8,9 + 3,4 s
+    assert res["c01"][0]["segue"] is True
+    cont = [b for b in res["c02"] if b["faz"] == "tema"]
+    assert len(cont) == 1 and cont[0]["continua"] == "c01-t0" and cont[0]["s"] == 0.0 and cont[0]["segue"] is False
+    assert cont[0]["trajetos"] == res["c01"][0]["trajetos"] and "fim" not in cont[0]
+
+
+def test_expandir_temas_duracao_fora_de_6_a_25_s():
+    ep = _ep_tema()
+    pal = _palavras(ep)
+    res = {c["id"]: narrado.resolver_beats(c, "pt", pal) if c.get("beats") else [] for c in ep["cenas"]}
+    assert narrado.expandir_temas(ep, "pt", res, {"c01": 4.0, "c02": 3.0})[0].startswith("c01: tema rota_mapa dura 3.9 s")
+    assert "precisa de 6 a 25 s" in narrado.expandir_temas(ep, "pt", res, {"c01": 40.0, "c02": 3.0})[0]
+    assert narrado.expandir_temas(ep, "pt", res, {"c01": 9.0, "c02": 3.0}) == []
+
+
+def test_cenas_motion_emite_tema_com_continuacao_sem_de_e_ate():
+    ep = _ep_tema()
+    ep["cenas"][0]["beats"][0]["ate"] = "c02"
+    d = narrado.cenas_motion(ep, "pt", {"c01": 9.0, "c02": 3.0}, motion.carregar_tema("dark-historia"), _palavras(ep))
+    assert [c["id"] for c in d["cenas"]][:3] == ["c01", "c900", "c02"]
+    t1 = next(b for b in d["cenas"][0]["beats"] if b["faz"] == "tema")
+    t2 = next(b for b in d["cenas"][2]["beats"] if b["faz"] == "tema")
+    assert "de" not in t1 and "ate" not in t1 and t1["segue"] is True and t1["tid"] == "c01-t0" and t1["s"] == 0.5
+    assert t2["continua"] == "c01-t0" and t2["modelo"] == "rota_mapa" and t2["segue"] is False
+
+
+def test_ritmo_detalhe_e_tema_contam_como_cobertura():
+    assert narrado.ritmo("c01", [], 12.0, 4.0) == ["c01: 0.0–12.0 s sem beat"]
+    det = lambda s: {"faz": "detalhe", "modelo": "lupa", "s": s}
+    assert narrado.ritmo("c01", [det(0.5), det(4.0), det(8.0)], 11.0, 4.0) == []
+    assert narrado.ritmo("c01", [det(0.5), det(9.0)], 11.0, 4.0) == ["c01: 3.0–9.0 s sem beat"]
+    assert narrado.ritmo("c01", [det(0.5), det(9.0)], 11.0) == []                   # limite antigo de 6 s
+
+
+def test_ritmo_tema_cobre_so_o_movimento_proprio():
+    tema = {"faz": "tema", "modelo": "tribunal", "s": 0.5}
+    assert narrado.ritmo("c01", [tema], 12.0, 4.0) == ["c01: 6.5–12.0 s sem beat"]
+    cont = {"faz": "tema", "modelo": "tribunal", "continua": "c00-t0", "s": 0.0}
+    assert narrado.ritmo("c02", [cont], 5.0, 4.0) == ["c02: 0.0–5.0 s sem beat"]     # continuação não cobre de novo
+
+
+def test_usa_tema_escolhe_o_limite():
+    assert narrado.usa_tema(_ep_tema()) and not narrado.usa_tema(_ep_doc()) and not narrado.usa_tema({"cenas": []})
+
+
+def test_sobrepostas_detalhe_e_tema_no_mesmo_lado():
+    tema = {"faz": "tema", "modelo": "tribunal", "s": 0.5, "lado": "dir"}
+    d1 = {"faz": "detalhe", "modelo": "lupa", "s": 2.0, "lado": "dir"}
+    d2 = {"faz": "detalhe", "modelo": "lupa", "s": 2.0}                        # padrão esq: não conflita
+    d3 = {"faz": "detalhe", "modelo": "moeda", "s": 3.0, "sobre": "navio"}      # sobre navio não ocupa lado
+    av = narrado.sobrepostas("c01", [tema, d1, d2, d3])
+    assert len(av) == 1 and "tema tribunal" in av[0] and "detalhe lupa" in av[0]
+    acao = {"faz": "acao", "modelo": "olha", "s": 1.0, "lado": "esq"}
+    assert len(narrado.sobrepostas("c01", [{**tema, "lado": "cheio"}, acao])) == 1
+
+
+@ffmpeg
+def test_render_tema_confere_duracao_e_usa_ritmo_de_4_s(tmp_path, root, mp3, monkeypatch):
+    p = _proj(tmp_path, _ep_tema())
+    narrado.tts(p, "pt", "voz1", root=root, _fetch=_fetch(mp3, []))
+    _alinhado(p)
+    monkeypatch.setattr(motion, "render", _fake_render)
+    with pytest.raises(ValueError, match="tema: c01: tema rota_mapa dura"):
+        narrado.render(p, "pt", rascunho=True)                        # fala de ~2 s: menos de 6 s de tema
+    st = narrado.estado(p, "pt")
+    st["c01"]["dur"], st["c02"]["dur"] = 9.0, 3.0
+    (p / "pt" / "narracao.json").write_text(json.dumps(st), encoding="utf-8")
+    r = narrado.render(p, "pt", rascunho=True)
+    assert r["ok"] and not any("sem beat" in a for a in r["avisos"]), r["avisos"]
+    ep = narrado.ler(p)
+    ep["cenas"][0]["beats"] = ep["cenas"][0]["beats"][:1]            # só o tema: 6,5–9 s fica parado (> ... 2,5 s) 
+    ep["cenas"][0]["beats"][0].update(de="junho", ate="fim")
+    (p / "episodio.json").write_text(json.dumps(ep, ensure_ascii=False), encoding="utf-8")
+    st["c01"]["dur"] = 14.0
+    (p / "pt" / "narracao.json").write_text(json.dumps(st), encoding="utf-8")
+    pal = _palavras(ep)
+    for cid in pal:
+        pal[cid]["hash"] = st[cid]["hash"]
+    (p / "pt" / "palavras.json").write_text(json.dumps(pal), encoding="utf-8")
+    with pytest.raises(ValueError, match="ritmo: c01: 6.5–14.0 s sem beat"):
+        narrado.render(p, "pt", trilha=None)                          # final: recusa trecho > 4 s

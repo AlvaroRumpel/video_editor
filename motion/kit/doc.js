@@ -5,7 +5,7 @@
 (() => {
   "use strict";
   const V = document.documentElement.dataset.aspecto === "9:16";   // __KIT_DADOS ainda não existe aqui (carrega depois)
-  const W = V ? 1080 : 1920, H = V ? 1920 : 1080, DERIVA = 0.006, SAIDA = 0.35;
+  const W = V ? 1080 : 1920, H = V ? 1920 : 1080, DERIVA = 0.006, DERIVA_TEMA = 0.0025, SAIDA = 0.35;
   const easeIO = gsap.parseEase("power2.inOut");
   const easeOut = gsap.parseEase("power3.out");
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -45,6 +45,8 @@
 .d-rota{fill:none;stroke:var(--k-acento);stroke-width:6;stroke-linecap:round}
 .d-ping{fill:none;stroke:#C0392B;stroke-width:5}
 .d-ponto{fill:#C0392B}
+.d-palco.tema .d-img{filter:sepia(.35) contrast(1.1) brightness(.6)}
+.d-palco.tema .d-mapa{filter:sepia(.45) saturate(.55) contrast(1.05) brightness(.55)}
 .d-hud{position:absolute;inset:0;pointer-events:none}
 .d-hud>*{opacity:0}
 .t{color:var(--k-sobre);text-shadow:0 2px 18px rgba(0,0,0,.9),0 0 4px rgba(0,0,0,.8)}
@@ -147,17 +149,17 @@ html[data-aspecto="9:16"] .d-legenda span{position:absolute;left:0;right:0;top:0
       cur = { x: m.de.x + (m.x - m.de.x) * e, y: m.de.y + (m.y - m.de.y) * e, s: m.de.s + (m.s - m.de.s) * e };
       t0 = m.t + m.d;
     }
-    return { x: cur.x, y: cur.y, s: cur.s * (1 + DERIVA * Math.max(0, t - Math.max(t0, cam.t0))) };
+    return { x: cur.x, y: cur.y, s: cur.s * (1 + cam.deriva * Math.max(0, t - Math.max(t0, cam.t0))) };
   }
-  function construirCam(ini, moves, t0) {
-    const cam = { ini, ms: [], t0 };
+  function construirCam(ini, moves, t0, deriva = DERIVA) {
+    const cam = { ini, ms: [], t0, deriva };
     for (const m of moves.slice().sort((a, b) => a.t - b.t)) cam.ms.push({ ...m, de: camAt(cam, m.t) });
     return cam;
   }
 
   // ---------- beats: (ctx, b, i) -> instante em que a entrada termina
   const SLOT = { data: "canto", contador: "painel", rotulo: "rotulo", palavras: "centro", citacao: "centro",
-                 lista: "centro", linha_tempo: "centro", selo: "centro", legenda: "legenda" };
+                 lista: "centro", linha_tempo: "centro", selo: "centro", legenda: "legenda", tema: "tema" };
   const fora = (ctx, b) => {   // sai quando o próximo beat do mesmo slot entra, ou no fim da cena
     const prox = ctx.beats.filter((o) => o.at > b.at + 0.01 && SLOT[o.faz] && SLOT[o.faz] === SLOT[b.faz])
       .sort((x, y) => x.at - y.at)[0];
@@ -450,11 +452,21 @@ html[data-aspecto="9:16"] .d-legenda span{position:absolute;left:0;right:0;top:0
     // câmera
     const nomeDe = (b) => [b.para, b.ponto, b.de].find((n) => n && pts[n]);
     const primeiro = beats.map(nomeDe).find(Boolean);
+    const tema = beats.find((o) => o.faz === "tema" && Array.isArray(o.trajetos));   // tema com rota: câmera enquadra os pontos
+    const lento = beats.some((o) => o.faz === "tema");                              // tema na cena: câmera mais lenta e sem zoom extra
+    if (lento) palco.classList.add("tema");
     let ini;
     if (p.tipo === "mapa") {
       const [x0, y0] = primeiro ? pts[primeiro] : [dims.mw / 2, dims.mh / 2];
-      ini = c.entra === "recuo" ? { x: x0, y: y0, s: 3.2 } : (window.__docCamMapa || { x: x0, y: y0, s: 1.2 });
-    } else ini = { x: W / 2, y: H / 2, s: 1.08 };
+      ini = c.entra === "recuo" ? { x: x0, y: y0, s: 3.2 } : (window.__docCamMapa || { x: x0, y: y0, s: lento ? 1.05 : 1.2 });
+      const ns = tema ? tema.trajetos.flatMap((q) => [q.de, ...(q.via || []), q.para]).filter((n) => pts[n]) : [];
+      if (ns.length) {
+        const xs = ns.map((n) => pts[n][0]), ys = ns.map((n) => pts[n][1]);
+        const bw = Math.max(1, Math.max(...xs) - Math.min(...xs)), bh = Math.max(1, Math.max(...ys) - Math.min(...ys));
+        ini = { x: (Math.max(...xs) + Math.min(...xs)) / 2, y: (Math.max(...ys) + Math.min(...ys)) / 2,
+                s: clamp(Math.min(W / (bw * dims.base * 1.5), H / (bh * dims.base * 1.5)), 1, 2.2) };
+      }
+    } else ini = { x: W / 2, y: H / 2, s: lento ? 1.03 : 1.08 };
     const moves = [];
     if (p.tipo === "mapa" && c.entra === "recuo") moves.push({ t: c.ini, d: 1.0, x: ini.x, y: ini.y, s: 1.15 });
     let alvo = null;
@@ -471,7 +483,7 @@ html[data-aspecto="9:16"] .d-legenda span{position:absolute;left:0;right:0;top:0
       }
       if (nomeDe(b)) alvo = pts[nomeDe(b)];
     }
-    const camera = construirCam(ini, moves, c.ini);
+    const camera = construirCam(ini, moves, c.ini, lento ? DERIVA_TEMA : DERIVA);
     const ancoras = [];   // [elemento, x, y, dx, dy]: overlay preso a um ponto do palco
     const pose = (t) => {   // posição do palco na tela no instante t (pintor e ctx.tela usam a mesma conta)
       const st = camAt(camera, t), sc = dims.base * st.s;
@@ -495,7 +507,7 @@ html[data-aspecto="9:16"] .d-legenda span{position:absolute;left:0;right:0;top:0
         camera.ms.push({ t, d, x, y, s: de.s * 4, de });
       },
     };
-    const ctx = { c, cena, hud, g, pts, base: dims.base, beats, fim, ancoras, palco, cam, tela };
+    const ctx = { c, cena, hud, g, pts, base: dims.base, beats, fim, ancoras, palco, cam, tela, navios: [] };
     let ultimo = c.t0;
     beats.forEach((b, i) => {
       const f = BEATS[b.faz];
@@ -601,5 +613,5 @@ html[data-aspecto="9:16"] .d-legenda span{position:absolute;left:0;right:0;top:0
     KIT.cue(t, "whoosh", -10);
   });
 
-  window.__doc = { W, H, el, svg, texto, clamp, easeIO, easeOut, fmt, iniciarFx, camAt, BEATS, SAIDA };
+  window.__doc = { W, H, V, el, svg, texto, clamp, easeIO, easeOut, fmt, iniciarFx, camAt, caminho, BEATS, SAIDA };
 })();

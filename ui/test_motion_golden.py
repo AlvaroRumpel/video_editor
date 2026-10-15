@@ -129,3 +129,38 @@ def test_golden_doc(tmp_path):
         if (val := _psnr(png, ref)) < 35:
             ruins.append(f"{png.name}: {val:.1f} dB")
     assert not ruins, ruins
+
+
+def test_golden_temas_e_icones(tmp_path):
+    """Um quadro por `tema` e por `detalhe` da amostra (marcas do kit), a 960x540, comparado com ref/temas-*.png."""
+    from PIL import Image
+    from playwright.sync_api import sync_playwright
+    p = tmp_path / "temas"
+    shutil.copytree(AMOSTRAS / "temas", p, ignore=shutil.ignore_patterns("motion", "cues.json", "qc"))
+    shutil.copytree(AMOSTRAS / "doc" / "assets", p / "assets")
+    r = motion.montar(p)
+    assert r["ok"], r["erros"]
+    marcas = json.loads((p / "motion" / "tempos.json").read_text(encoding="utf-8"))["marcas"]
+    ruins = []
+    with sync_playwright() as pw:
+        b = pw.chromium.launch(args=["--allow-file-access-from-files"])
+        pg = b.new_page(viewport={"width": 1920, "height": 1080})
+        pg.goto((p / "motion" / "index.html").resolve().as_uri())
+        pg.wait_for_function("window.__kit !== undefined")
+        pg.evaluate("document.fonts.ready.then(() => true)")
+        for i, m in enumerate(marcas):
+            raw = tmp_path / "raw.png"
+            pg.evaluate("t => __kit.ir(t)", m["t"])
+            pg.screenshot(path=str(raw))
+            png = tmp_path / f"temas-{i:02d}-{m['id']}-{m['rotulo'].replace(' ', '_')}.png"
+            Image.open(raw).convert("RGB").resize((960, 540)).save(png)
+            ref = REF / png.name
+            if MODO == "atualizar":
+                REF.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(png, ref)
+                continue
+            assert ref.exists(), f"sem referência {ref.name}: rodar MOTION_GOLDEN=atualizar"
+            if (val := _psnr(png, ref)) < 35:
+                ruins.append(f"{png.name}: {val:.1f} dB")
+        b.close()
+    assert not ruins, ruins

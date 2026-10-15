@@ -397,12 +397,17 @@ def _attrs(t: dict, track: int) -> str:
 
 
 def _tem_acoes_js(d: dict) -> str:
-    """<script> extra do kit para o modo doc: doc.js sempre, acoes.js só com beats `acao`."""
+    """<script> extra do kit para o modo doc: doc.js sempre; acoes.js com `acao`; icones.js com `detalhe`/`tema`; temas.js com `tema`."""
     if d.get("modo") != "doc":
         return ""
     s = "\n" + '<script src="kit/doc.js"></script>'
-    if any(b.get("faz") == "acao" for c in d["cenas"] for b in c.get("beats", [])):
+    fazs = {b.get("faz") for c in d["cenas"] for b in c.get("beats", [])}
+    if "acao" in fazs:
         s += "\n" + '<script src="kit/acoes.js"></script>'
+    if fazs & {"detalhe", "tema"}:      # icones.js antes: temas.js usa a biblioteca
+        s += "\n" + '<script src="kit/icones.js"></script>'
+    if "tema" in fazs:
+        s += "\n" + '<script src="kit/temas.js"></script>'
     return s
 
 

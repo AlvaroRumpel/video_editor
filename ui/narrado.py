@@ -37,7 +37,7 @@ VISUAIS = ("arquivo", "motion", "ia")
 FAZ = {"camera": (), "rota": ("de", "para"), "ponto": ("ponto",), "contador": ("valor",), "data": ("t",),
        "rotulo": ("nome",), "palavras": ("palavras",), "citacao": ("t", "autor"), "lista": ("itens",),
        "linha_tempo": ("marcos",), "inserto": ("src", "fonte_url", "licenca", "credito"), "selo": (),
-       "acao": ("modelo",)}
+       "acao": ("modelo",), "detalhe": ("modelo",), "tema": ("modelo",)}
 FUNDOS_DOC = ("mapa", "imagem", "escuro")
 MODELOS_ACAO = {"olha": ("ator", "alvo"), "fala": ("ator", "alvo"), "telegrama": (), "le": ("ator",),
                 "aponta": ("ator", "alvo"), "sobe_a_bordo": ("ator",), "anda": ("ator", "para")}
@@ -46,6 +46,30 @@ LADOS_ACAO = ("esq", "centro", "dir")
 DUR_ACAO = {"olha": 3.2, "fala": 3.6, "telegrama": 3.8, "le": 3.2, "aponta": 2.8, "sobe_a_bordo": 4.0, "anda": 3.0}   # = DUR de acoes.js
 DUR_MIN_ACAO = {"sobe_a_bordo": 3.0, "anda": 2.6}
 RITMO_MAX = 6.0   # s de fala sem beat nem troca de cena
+RITMO_MAX_TEMA = 4.0   # idem, em episódio que usa `tema`/`detalhe` (spec 2026-10-15)
+# beats `detalhe` (ícones de motion/kit/icones.js) e `tema` (modelos de motion/kit/temas.js)
+ICONES = ("nuvem_chuva", "relampago", "ondas", "vento", "caveira", "carimbo", "calendario", "regua", "lupa", "balanca",
+          "martelo", "telegrama", "bandeira", "bussola", "ampulheta", "interrogacao", "moeda", "barril", "mala", "jornal",
+          "relogio", "navio", "check", "cadeado")                      # = chaves de window.__icones (test_motion confere)
+SOBRE_DETALHE = ("tela", "navio", "mapa")
+LADOS_DETALHE = ("esq", "centro", "dir")
+DUR_DETALHE, DUR_DETALHE_MIN, DUR_DETALHE_MAX = 2.5, 1.5, 3.0
+ESCALA_DETALHE = (0.6, 1.6)
+LADOS_TEMA = ("esq", "centro", "dir", "cheio")
+TEMA_DUR = (6.0, 25.0)       # s de fala que o tema ocupa (do `de` ao `ate`)
+TEMA_ATIVO = 6.0             # s de movimento próprio do modelo: só isso conta como cobertura no ritmo
+TEMA_ALIAS = {"tempestade_rota": ("rota_mapa", "tempestade")}
+TEMAS = {   # modelo: campos obrigatórios, variantes (a 1ª é a padrão), exige fundo mapa      (= window.__temas)
+    "rota_mapa": {"obrig": ("trajetos",), "vars": ("reta", "tempestade"), "mapa": True},
+    "corte_brigue": {"obrig": (), "vars": ("luzes", "agua", "segundo_conves")},
+    "linha_tempo": {"obrig": ("marcos",), "vars": ()},
+    "tribunal": {"obrig": (), "vars": ()},
+    "seguro": {"obrig": ("valor",), "vars": ()},
+    "barris_contador": {"obrig": ("valor",), "vars": ()},
+}
+CENA_RE = re.compile(r"c\d{2,3}")
+TEXTO_DETALHE_MAX = 24
+TEMA_ENTRA = 0.5             # `de: cena`: o tema entra 0,5 s depois do início da fala
 GOOGLE_URL = "https://texttospeech.googleapis.com/v1/text:synthesize"
 GOOGLE_MAX_BYTES = 5000           # limite do Google por requisição (texto em UTF-8)
 PROVEDORES = {"elevenlabs": "elevenlabs_tts", "google": "google_tts"}   # provedor → chave do precos.json
@@ -143,6 +167,16 @@ def _inicios(c: dict, lang: str) -> list:
         if not isinstance(b, dict):
             out.append(None)
             continue
+        if b.get("faz") == "tema":                  # `de`: palavra ou "cena" (início da fala); não mexe na ordem dos demais
+            de = _loc(b.get("de"), lang)
+            if de in (None, "cena"):
+                out.append(0)
+                continue
+            k = _acha(ws, de)
+            if k is not None:
+                ult = k
+            out.append(k)
+            continue
         if b.get("em"):
             k = _acha(ws, _loc(b["em"], lang) if isinstance(b["em"], dict) else b["em"])
         elif ult < 0:
@@ -203,6 +237,144 @@ def _v_acao(b: dict, ep: dict, lang: str, e) -> None:
         e("texto da ação com até 40 caracteres")
 
 
+def _pt(x) -> str:
+    return f"{x:g}".replace(".", ",")
+
+
+def _txt_ok(v, lang, maximo) -> bool:
+    t = _loc(v, lang)
+    return isinstance(t, str) and 0 < len(t) <= maximo
+
+
+def _faixa(v, lo, hi) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and lo <= v <= hi
+
+
+def _cobertura_tema(ep: dict) -> set:
+    """Ids de cena com tema ativo: as que têm beat `tema` e as atravessadas por `ate: cNN` de uma cena anterior."""
+    ids = [c.get("id") for c in ep.get("cenas") or [] if isinstance(c, dict)]
+    out = set()
+    for n, c in enumerate(ep.get("cenas") or []):
+        for b in (c.get("beats") or []) if isinstance(c, dict) else []:
+            if not (isinstance(b, dict) and b.get("faz") == "tema"):
+                continue
+            out.add(c.get("id"))
+            ate = b.get("ate")
+            if isinstance(ate, str) and CENA_RE.fullmatch(ate) and ate in ids and ids.index(ate) > n:
+                out.update(ids[n + 1:ids.index(ate) + 1])
+    return out
+
+
+def _pontos(ep: dict) -> dict:
+    m = ep.get("mapa")
+    return m.get("pontos", {}) if isinstance(m, dict) and isinstance(m.get("pontos"), dict) else {}
+
+
+def _v_detalhe(b: dict, ep: dict, c: dict, lang: str, e) -> None:
+    m = b.get("modelo")
+    if m not in ICONES:
+        return e(f"ícone desconhecido: {m!r} ({'|'.join(ICONES)})")
+    d = b.get("dur")
+    if d is not None and not _faixa(d, DUR_DETALHE_MIN, DUR_DETALHE_MAX):
+        e(f"dur precisa estar entre {_pt(DUR_DETALHE_MIN)} e {_pt(DUR_DETALHE_MAX)} s")
+    if b.get("sobre", "tela") not in SOBRE_DETALHE:
+        e(f"sobre inválido: {b.get('sobre')!r} ({'|'.join(SOBRE_DETALHE)})")
+    if b.get("lado", "esq") not in LADOS_DETALHE:
+        e(f"lado inválido: {b.get('lado')!r} ({'|'.join(LADOS_DETALHE)})")
+    if "escala" in b and not _faixa(b["escala"], *ESCALA_DETALHE):
+        e(f"escala precisa estar entre {_pt(ESCALA_DETALHE[0])} e {_pt(ESCALA_DETALHE[1])}")
+    if "texto" in b and not _txt_ok(b["texto"], lang, TEXTO_DETALHE_MAX):
+        e(f"texto do detalhe com 1 a {TEXTO_DETALHE_MAX} caracteres")
+    if "alvo" in b and not (isinstance(b["alvo"], int) and not isinstance(b["alvo"], bool) and 0 <= b["alvo"] <= 4):
+        e("alvo precisa ser índice de navio (0 a 4)")
+    sobre = b.get("sobre", "tela")
+    f = c.get("fundo")
+    if sobre == "mapa":
+        if not (isinstance(f, dict) and f.get("tipo") == "mapa"):
+            e("sobre mapa só em cena com fundo mapa")
+        if not isinstance(b.get("ponto"), str):
+            e("sobre mapa precisa de ponto (nome em mapa.pontos)")
+        elif b["ponto"] not in _pontos(ep):
+            e(f"ponto {b['ponto']!r} não existe no mapa")
+    elif sobre == "navio" and c.get("id") not in _cobertura_tema(ep):
+        e("sobre navio exige um tema na cena (ou atravessando a cena)")
+
+
+def _v_tema(b: dict, ep: dict, c: dict, lang: str, ws: list, e) -> None:
+    nome = b.get("modelo")
+    modelo = TEMA_ALIAS.get(nome, (nome,))[0]
+    if modelo not in TEMAS:
+        return e(f"modelo de tema desconhecido: {nome!r} ({'|'.join([*TEMAS, *TEMA_ALIAS])})")
+    spec = TEMAS[modelo]
+    var = b.get("var")
+    if var is not None and var not in spec["vars"]:
+        e(f"var {var!r} inválida para {modelo} ({'|'.join(spec['vars']) or 'sem variantes'})")
+    if b.get("lado", "dir") not in LADOS_TEMA:
+        e(f"lado inválido: {b.get('lado')!r} ({'|'.join(LADOS_TEMA)})")
+    for campo in spec["obrig"]:
+        if campo not in b:
+            e(f"{nome} precisa de {campo}")
+    f = c.get("fundo")
+    if spec.get("mapa") and not (isinstance(f, dict) and f.get("tipo") == "mapa"):
+        e(f"{modelo} só em cena com fundo mapa")
+    pontos = _pontos(ep)
+    tr = b.get("trajetos")
+    if "trajetos" in b:
+        if not (isinstance(tr, list) and 1 <= len(tr) <= 4 and all(isinstance(x, dict) for x in tr)):
+            e("trajetos precisa ser lista de 1 a 4 objetos {de, para}")
+        else:
+            for x in tr:
+                for n in [x.get("de"), x.get("para"), *(x.get("via") or [])]:
+                    if n not in pontos:
+                        e(f"trajeto: ponto {n!r} não existe no mapa")
+                if "ate" in x and not _faixa(x["ate"], 0.05, 1):
+                    e("trajeto.ate precisa estar entre 0,05 e 1")
+                if "rotulo" in x and not _txt_ok(x["rotulo"], lang, 28):
+                    e("trajeto.rotulo com 1 a 28 caracteres")
+    ms = b.get("marcos")
+    if "marcos" in b:
+        if not (isinstance(ms, list) and 2 <= len(ms) <= 6 and all(isinstance(x, dict) and "data" in x for x in ms)):
+            e("marcos precisa ser lista de 2 a 6 objetos {data, t}")
+        else:
+            for x in ms:
+                if not _txt_ok(x.get("t", "x"), lang, 28) or not _txt_ok(x.get("data"), lang, 12):
+                    e("marco: data até 12 e t até 28 caracteres")
+    if "valor" in b:
+        v = b["valor"]
+        if modelo == "barris_contador" and not (isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= 5000):
+            e("valor dos barris precisa ser inteiro entre 1 e 5000")
+        if modelo == "seguro" and not _txt_ok(v, lang, 24):
+            e("valor do seguro é texto de até 24 caracteres")
+    if "fatias" in b and not (isinstance(b["fatias"], int) and not isinstance(b["fatias"], bool) and 2 <= b["fatias"] <= 12):
+        e("fatias precisa ser inteiro entre 2 e 12")
+    if "destaque" in b and not (isinstance(b["destaque"], int) and not isinstance(b["destaque"], bool)
+                                and 1 <= b["destaque"] <= (b["valor"] if isinstance(b.get("valor"), int) else 5000)):
+        e("destaque precisa ser inteiro entre 1 e valor")
+    if "rotulos" in b:
+        r = _loc(b["rotulos"], lang)
+        if not (isinstance(r, list) and len(r) <= 3 and all(isinstance(x, str) and len(x) <= 24 for x in r)):
+            e("rotulos precisa ser lista de até 3 textos de até 24 caracteres")
+    # de / ate: palavra do texto da cena, "cena"/"fim", ou cNN (fim de uma cena posterior)
+    de = _loc(b.get("de"), lang)
+    kde = None
+    if de is not None and de != "cena":
+        kde = _acha(ws, de) if isinstance(de, str) else None
+        if kde is None:
+            e(f"de: palavra {de!r} não está no texto da cena (ou use 'cena')")
+    ate = _loc(b.get("ate"), lang)
+    if ate is not None and ate != "fim":
+        ids = [x.get("id") for x in ep.get("cenas") or [] if isinstance(x, dict)]
+        if isinstance(ate, str) and CENA_RE.fullmatch(ate):
+            if ate not in ids:
+                e(f"ate: cena {ate!r} não existe")
+            elif ids.index(ate) <= ids.index(c.get("id")):
+                e(f"ate: {ate} precisa ser uma cena posterior a {c.get('id')}")
+        else:
+            k = _acha(ws, ate, (kde or 0) + 1) if isinstance(ate, str) else None
+            if k is None:
+                e(f"ate: palavra {ate!r} não está no texto da cena depois de `de` (ou use 'fim' ou 'cNN')")
+
+
 def _v_direcao(ep: dict, c: dict, proj: Path, lang: str, e) -> None:
     mapa = ep.get("mapa") if isinstance(ep.get("mapa"), dict) else {}
     pontos = mapa.get("pontos") if isinstance(mapa.get("pontos"), dict) else {}
@@ -246,8 +418,12 @@ def _v_direcao(ep: dict, c: dict, proj: Path, lang: str, e) -> None:
                 e(q, f"{b['faz']} precisa de {campo}")
         if b["faz"] == "acao":
             _v_acao(b, ep, lang, lambda m, q=q: e(q, m))
+        elif b["faz"] == "detalhe":
+            _v_detalhe(b, ep, c, lang, lambda m, q=q: e(q, m))
+        elif b["faz"] == "tema":
+            _v_tema(b, ep, c, lang, ws, lambda m, q=q: e(q, m))
         tipo_ruim = [x for x in ("itens", "marcos", "palavras", "via") if x in b and not isinstance(b[x], list)]
-        tipo_ruim += [x for x in ("de", "para", "ponto") if x in b and not isinstance(b[x], str)]
+        tipo_ruim += [x for x in ("de", "para", "ponto") if x in b and not isinstance(b[x], str) and b["faz"] != "tema"]
         tipo_ruim += [x for x in ("palavras", "via") if isinstance(b.get(x), list) and not all(isinstance(w, str) for w in b[x])]
         tipo_ruim += [x for x in ("itens", "marcos") if isinstance(b.get(x), list)
                       and not all(isinstance(w, (str, dict)) for w in b[x])]
@@ -257,7 +433,7 @@ def _v_direcao(ep: dict, c: dict, proj: Path, lang: str, e) -> None:
             continue
         if (b["faz"] in ("rota", "ponto") or (b["faz"] == "camera" and "para" in b)) and not no_mapa:
             e(q, f"{b['faz']} só em cena com fundo mapa")
-        for nome in ([] if b["faz"] == "acao" else [b.get(x) for x in ("de", "para", "ponto")] + b.get("via", [])):
+        for nome in ([] if b["faz"] in ("acao", "tema") else [b.get(x) for x in ("de", "para", "ponto")] + b.get("via", [])):
             if nome is not None and nome not in pontos:
                 e(q, f"ponto {nome!r} não existe no mapa")
         sub = [x for x in (b.get("itens") or []) + (b.get("marcos") or []) if isinstance(x, dict)]
@@ -379,11 +555,18 @@ def resolver_beats(c: dict, lang: str, palavras: dict) -> list[dict]:
     ws = [t["w"] for t in alinhar.tokens(_loc(c["texto"], lang))]
     pal = palavras[c["id"]]["palavras"]
     out = []
-    for b, k in zip(c.get("beats", []), _inicios(c, lang)):
+    for n, (b, k) in enumerate(zip(c.get("beats", []), _inicios(c, lang))):
         b = _loc(copy.deepcopy(b), lang)
         if k is None:
-            raise ValueError(f"{c['id']}: palavra {b.get('em')!r} não encontrada no texto (rode validar)")
+            raise ValueError(f"{c['id']}: palavra {b.get('em') or b.get('de')!r} não encontrada no texto (rode validar)")
         b["s"] = pal[k]["s"]
+        if b["faz"] == "tema":
+            por_palavra = b.get("de") not in (None, "cena")
+            b["s"] = pal[k]["s"] if por_palavra else TEMA_ENTRA
+            ate = b.get("ate", "fim")
+            if ate != "fim" and not CENA_RE.fullmatch(str(ate)):
+                b["fim"] = pal[_ach(ws, ate, c, k + 1 if por_palavra else 0)]["e"]
+            b["tid"] = f"{c['id']}-t{n}"
         if b["faz"] == "palavras" and "frase" in b:
             b["palavras"] = b["frase"].split()
             idx = _acha_frase(ws, b["palavras"], k)
@@ -406,25 +589,92 @@ def resolver_beats(c: dict, lang: str, palavras: dict) -> list[dict]:
     return out
 
 
-def ritmo(cid: str, beats: list[dict], dur: float) -> list[str]:
+def usa_tema(ep: dict) -> bool:
+    """Episódio com `tema`/`detalhe`: vale o ritmo mais apertado (RITMO_MAX_TEMA)."""
+    return any(isinstance(b, dict) and b.get("faz") in ("tema", "detalhe")
+               for c in ep.get("cenas") or [] if isinstance(c, dict) for b in c.get("beats") or [])
+
+
+def _cobre(b: dict, dur: float) -> tuple[float, float] | None:
+    """Intervalo que o beat anima (para o ritmo). Beats pontuais: (s, s). None = não conta."""
+    s, f = b["s"], b.get("faz")
+    if f == "acao" and b.get("modelo") in DUR_ACAO:             # vinheta animando conta até acabar
+        return s, s + (b.get("dur") or DUR_ACAO[b["modelo"]])
+    if f == "detalhe":
+        return s, s + (b.get("dur") or DUR_DETALHE)
+    if f == "tema":
+        if b.get("continua"):                                   # a animação própria já contou na cena de origem
+            return None
+        return s, s + min(TEMA_ATIVO, (b["fim"] if b.get("fim") is not None else dur) - s)
+    return s, s
+
+
+def ritmo(cid: str, beats: list[dict], dur: float, maximo: float = RITMO_MAX) -> list[str]:
+    """Trechos de fala sem nada animando: cobertura = união dos intervalos dos beats (pontos entram com tamanho 0)."""
     sub = [x["s"] for b in beats for k in ("itens", "marcos") for x in b.get(k) or [] if isinstance(x, dict) and "s" in x]
-    fim_acao = [b["s"] + (b.get("dur") or DUR_ACAO[b["modelo"]]) for b in beats
-                if b.get("faz") == "acao" and b.get("modelo") in DUR_ACAO]   # vinheta animando conta até acabar
-    ts = sorted({0.0, float(dur), *(b["s"] for b in beats), *(t for b in beats for t in b.get("ts", [])), *sub,
-                 *(min(t, float(dur)) for t in fim_acao)})
-    return [f"{cid}: {a:.1f}–{b:.1f} s sem beat" for a, b in zip(ts, ts[1:]) if b - a > RITMO_MAX]
+    iv = [(t, t) for b in beats for t in b.get("ts", [])] + [(t, t) for t in sub]
+    iv += [x for b in beats for x in [_cobre(b, dur)] if x]
+    out, cur = [], 0.0
+    for a, f in sorted(iv):
+        a = min(a, float(dur))
+        if a - cur > maximo:
+            out.append(f"{cid}: {cur:.1f}–{a:.1f} s sem beat")
+        cur = max(cur, min(f, float(dur)))
+    if dur - cur > maximo:
+        out.append(f"{cid}: {cur:.1f}–{float(dur):.1f} s sem beat")
+    return out
+
+
+_LADO_PADRAO = {"acao": "dir", "detalhe": "esq", "tema": "dir"}
 
 
 def sobrepostas(cid: str, beats: list[dict]) -> list[str]:
-    """Avisa quando duas `acao` ocupam o mesmo lado ao mesmo tempo (duração = dur ou padrão do modelo)."""
-    ac = sorted((b for b in beats if b.get("faz") == "acao" and b.get("modelo") in DUR_ACAO), key=lambda b: b["s"])
+    """Avisa quando duas vinhetas (`acao`, `detalhe`, `tema`) ocupam o mesmo lado ao mesmo tempo.
+    Duração = dur ou padrão do modelo; tema vai até `fim` ou o fim da cena. Tema `cheio` cobre todos os lados."""
+    def iv(b):
+        if b.get("faz") == "acao" and b.get("modelo") in DUR_ACAO:
+            return b["s"], b["s"] + (b.get("dur") or DUR_ACAO[b["modelo"]])
+        if b.get("faz") == "detalhe" and b.get("sobre", "tela") == "tela":   # sobre navio/mapa não ocupa a faixa de baixo
+            return b["s"], b["s"] + (b.get("dur") or DUR_DETALHE)
+        if b.get("faz") == "tema" and not b.get("continua") and b.get("modelo") != "rota_mapa":
+            return b["s"], b["fim"] if b.get("fim") is not None else float("inf")
+    ac = sorted(((b, *x) for b in beats for x in [iv(b)] if x), key=lambda t: t[1])
     out = []
-    for i, a in enumerate(ac):
-        fim = a["s"] + (a.get("dur") or DUR_ACAO[a["modelo"]])
-        for b in ac[i + 1:]:
-            if b["s"] < fim and a.get("lado", "dir") == b.get("lado", "dir"):
-                out.append(f"{cid}: acao {a['modelo']} e {b['modelo']} sobrepostas no lado {a.get('lado', 'dir')}")
+    for i, (a, a0, a1) in enumerate(ac):
+        la = a.get("lado", _LADO_PADRAO[a["faz"]])
+        for b, b0, _ in ac[i + 1:]:
+            lb = b.get("lado", _LADO_PADRAO[b["faz"]])
+            if b0 < a1 and (la == lb or ({a["faz"], b["faz"]} == {"tema", "acao"} and "cheio" in (la, lb))):
+                out.append(f"{cid}: {a['faz']} {a['modelo']} e {b['faz']} {b['modelo']} sobrepostas no lado {la}")
     return out
+
+
+def expandir_temas(ep: dict, lang: str, resolvidos: dict, duracoes: dict) -> list[str]:
+    """`tema` com `ate: cNN`: marca a origem com `segue` e acrescenta um beat `continua` em cada cena atravessada
+    (o kit reconstrói o modelo na camada de cada cena, com os mesmos tempos absolutos). Muta `resolvidos`
+    {cena: beats}. Devolve erros de duração: tema precisa ocupar TEMA_DUR segundos de fala."""
+    ids = [c["id"] for c in ep["cenas"]]
+    erros = []
+    for n, cid in enumerate(ids):
+        for b in list(resolvidos.get(cid) or []):
+            if b.get("faz") != "tema" or b.get("continua"):
+                continue
+            fala = duracoes[cid] + PAUSA
+            ate = b.get("ate", "fim")
+            if ate != "fim" and CENA_RE.fullmatch(str(ate)) and ate in ids and ids.index(ate) > n:
+                alvo, total = ids.index(ate), fala - b["s"]
+                b["segue"] = True
+                for m in range(n + 1, alvo + 1):
+                    total += duracoes[ids[m]] + PAUSA
+                    nova = {k: v for k, v in b.items() if k not in ("s", "fim", "de", "ate", "tid", "segue")}
+                    nova.update({"faz": "tema", "continua": b["tid"], "s": 0.0, "segue": m < alvo})
+                    resolvidos[ids[m]].append(nova)
+            else:
+                total = (b["fim"] if b.get("fim") is not None else fala) - b["s"]
+            if not TEMA_DUR[0] <= total <= TEMA_DUR[1]:
+                erros.append(f"{cid}: tema {b['modelo']} dura {total:.1f} s (precisa de {TEMA_DUR[0]:g} a {TEMA_DUR[1]:g} s: "
+                             f"ajuste `de`/`ate`)")
+    return erros
 
 
 def modo_doc(ep: dict) -> bool:
@@ -442,6 +692,9 @@ def _palco(c: dict) -> dict | None:
 
 def _beat_kit(b: dict) -> dict:
     k = {key: v for key, v in b.items() if key != "em"}
+    if k["faz"] == "tema":
+        for x in ("de", "ate"):
+            k.pop(x, None)
     if k["faz"] == "inserto":
         k["arquivo"] = k.pop("src")
         for x in ("fonte_url", "licenca", "credito"):
@@ -486,12 +739,14 @@ def legenda_beat(pal: list[dict], texto: str = "", tam: int = 3) -> dict | None:
 
 def _cenas_doc(ep: dict, lang: str, duracoes: dict, palavras: dict) -> dict:
     lista = []
+    resolvidos = {c["id"]: resolver_beats(c, lang, palavras) if c.get("beats") else [] for c in ep["cenas"]}
+    expandir_temas(ep, lang, resolvidos, duracoes)        # tema que atravessa cenas; a duração é conferida no render
     for c in ep["cenas"]:
         p = _palco(c)
         if p is None and not c.get("beats"):
             k = _loc(copy.deepcopy(c["visual"]["cena"]), lang)          # cartão motion antigo
         else:
-            beats = [_beat_kit(b) for b in resolver_beats(c, lang, palavras)] if c.get("beats") else []
+            beats = [_beat_kit(b) for b in resolvidos[c["id"]]]
             label = _loc(c.get("overlay"), lang)
             if label and not any(b["faz"] == "rotulo" for b in beats):
                 beats.append({"faz": "rotulo", "nome": label, "s": 0.3})
@@ -813,9 +1068,14 @@ def render(proj, lang: str, rascunho: bool = False, trilha=None) -> dict:
     if doc:
         st0 = estado(proj, lang)
         pal = _palavras(proj, lang, ep, st0)
+        resolvidos = {c["id"]: resolver_beats(c, lang, pal) if c.get("beats") else [] for c in ep["cenas"]}
+        erros_tema = expandir_temas(ep, lang, resolvidos, {k: v["dur"] for k, v in st0.items()})
+        if erros_tema:
+            raise ValueError("tema: " + "; ".join(erros_tema))
+        maximo = RITMO_MAX_TEMA if usa_tema(ep) else RITMO_MAX
         for c in ep["cenas"]:
-            beats = resolver_beats(c, lang, pal) if c.get("beats") else []
-            avisos += ritmo(c["id"], beats, st0[c["id"]]["dur"])
+            beats = resolvidos[c["id"]]
+            avisos += ritmo(c["id"], beats, st0[c["id"]]["dur"], maximo)
             soltas += sobrepostas(c["id"], beats)
         if avisos and not rascunho:
             raise ValueError("ritmo: " + "; ".join(avisos))

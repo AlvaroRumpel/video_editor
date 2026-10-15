@@ -1039,3 +1039,74 @@ def test_doc_vertical_legenda_cabe_e_troca_de_grupo(tmp_path):
         b.close()
     assert caixa > 0.9, "contêiner da legenda nasce oculto (.d-hud>* opacity 0) e precisa de mostra()"
     assert a[0] > 0.9 and a[1] < 0.1 and c[0] < 0.1 and c[1] > 0.9
+
+
+# ---------- detalhe e tema (spec 2026-10-15)
+
+def test_html_carrega_icones_e_temas_js_na_ordem():
+    det = {"modo": "doc", "cenas": [{"id": "c01", "tipo": "doc", "beats": [{"faz": "detalhe", "modelo": "lupa", "s": 1}]}]}
+    tema = {"modo": "doc", "cenas": [{"id": "c01", "tipo": "doc", "beats": [{"faz": "tema", "modelo": "tribunal", "s": 1}]}]}
+    sem = {"modo": "doc", "cenas": [{"id": "c01", "tipo": "doc", "beats": [{"faz": "data", "t": "x", "s": 1}]}]}
+    h = motion._tem_acoes_js(det)
+    assert "kit/icones.js" in h and "kit/temas.js" not in h and "kit/acoes.js" not in h
+    h = motion._tem_acoes_js(tema)
+    assert h.index("kit/doc.js") < h.index("kit/icones.js") < h.index("kit/temas.js")
+    assert "icones.js" not in motion._tem_acoes_js(sem)
+
+
+def _amostra_temas(tmp_path):
+    proj = tmp_path / "temas"
+    shutil.copytree(motion.MOTION / "amostras" / "temas", proj, ignore=shutil.ignore_patterns("motion", "cues.json", "qc"))
+    shutil.copytree(motion.MOTION / "amostras" / "doc" / "assets", proj / "assets")
+    return proj
+
+
+@pw
+def test_montar_amostra_temas_sem_erro_de_js_com_marca_por_beat(tmp_path):
+    proj = _amostra_temas(tmp_path)
+    r = motion.montar(proj)
+    assert r["ok"], r["erros"]
+    tempos = json.loads((proj / "motion" / "tempos.json").read_text(encoding="utf-8"))
+    rotulos = [m["rotulo"] for m in tempos["marcas"]]
+    d = json.loads((proj / "cenas.json").read_text(encoding="utf-8"))
+    esperado = [(f"{b['faz']} {b['modelo']}") for c in d["cenas"] for b in c.get("beats", [])
+                if b["faz"] in ("detalhe", "tema") and not b.get("continua")]
+    assert sorted(rotulos) == sorted(esperado)                     # um quadro de QC por tema/detalhe (a continuação não)
+
+
+@pw
+def test_nomes_dos_icones_e_temas_no_js_batem_com_narrado(tmp_path):
+    import narrado
+    proj = _amostra_temas(tmp_path)
+    assert motion.montar(proj)["ok"]
+    js = _abrir(proj / "motion" / "index.html", lambda pg: pg.evaluate(
+        "({i: Object.keys(window.__icones).sort(), t: Object.keys(window.__temas).sort()})"), 1920, 1080)
+    assert js["i"] == sorted(narrado.ICONES)
+    assert js["t"] == sorted(narrado.TEMAS)
+
+
+@pw
+def test_tema_atravessa_cenas_e_detalhe_segue_o_navio(tmp_path):
+    proj = _amostra_temas(tmp_path)
+    assert motion.montar(proj)["ok"]
+    tempos = {c["id"]: c for c in json.loads((proj / "motion" / "tempos.json").read_text(encoding="utf-8"))["cenas"]}
+
+    def medir(pg):
+        out = {}
+        c2, c3, c1 = tempos["c02"], tempos["c03"], tempos["c01"]
+        pg.evaluate("t => __kit.ir(t)", c3["ini"] + 2.0)           # c03 continua o tema de c02, já em andamento
+        out["c03_box"] = pg.evaluate("""() => { const b = document.querySelector('#c03 .t-box');
+          return b ? [parseFloat(getComputedStyle(b).opacity), b.getBoundingClientRect().width] : null; }""")
+        pg.evaluate("t => __kit.ir(t)", c2["ini"] + 2.0)
+        out["c02_box"] = pg.evaluate("""() => { const b = document.querySelector('#c02 .t-box');
+          return b ? parseFloat(getComputedStyle(b).opacity) : null; }""")
+        # detalhe sobre navio (c01, "nuvem_chuva" em s=6.5): caixa posicionada pelo navio, não no canto
+        pg.evaluate("t => __kit.ir(t)", c1["ini"] + 0.3 + 6.5 + 1.0)
+        out["nuvem"] = pg.evaluate("""() => { const b = [...document.querySelectorAll('#c01 .i-box')].find(
+            e => parseFloat(getComputedStyle(e).opacity) > 0.5 && e.querySelector('path[fill="#e8c76a"]'));
+          return b ? [parseFloat(b.style.left), parseFloat(b.style.top)] : null; }""")
+        return out
+    got = _abrir(proj / "motion" / "index.html", medir, 1920, 1080)
+    assert got["c03_box"] and got["c03_box"][0] > 0.9 and got["c03_box"][1] > 500, got
+    assert got["c02_box"] and got["c02_box"] > 0.9, got
+    assert got["nuvem"] and 0 < got["nuvem"][0] < 1920 and got["nuvem"][1] != 620, got        # 620 = posição fixa de `tela`
