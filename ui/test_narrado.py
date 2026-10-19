@@ -1114,11 +1114,12 @@ def test_validar_tema_e_detalhe_ok(tmp_path):
     assert _erros(tmp_path, _ep_tema()) == []
 
 
-def test_icones_do_python_sao_os_24_do_spec():
-    assert len(narrado.ICONES) == 24 and len(set(narrado.ICONES)) == 24
+def test_icones_do_python_sao_os_32_do_spec():
+    assert len(narrado.ICONES) == 32 and len(set(narrado.ICONES)) == 32
     for nome in ("nuvem_chuva", "relampago", "ondas", "vento", "caveira", "carimbo", "calendario", "regua", "lupa", "balanca",
                  "martelo", "telegrama", "bandeira", "bussola", "ampulheta", "interrogacao", "moeda", "barril", "mala",
-                 "jornal", "relogio"):
+                 "jornal", "relogio",
+                 "carta", "loja", "porta", "lua", "notas", "trompete", "distintivo", "vela"):      # noir (spec 2026-10-18)
         assert nome in narrado.ICONES
 
 
@@ -1176,6 +1177,21 @@ def test_validar_detalhe_sobre_navio_exige_tema_na_cena(tmp_path):
     (lambda b: b.update(modelo="seguro", valor="x" * 30), "valor do seguro"),
     (lambda b: b.update(modelo="seguro", valor="US$ 1", fatias=1), "fatias precisa ser inteiro entre 2 e 12"),
     (lambda b: b.update(modelo="tribunal", rotulos=["a", "b", "c", "d"]), "rotulos precisa ser lista de até 3"),
+    # noir (spec 2026-10-18)
+    (lambda b: b.update(modelo="relogio_meia_noite", var="meia"), "var 'meia' inválida para relogio_meia_noite (quinze)"),
+    (lambda b: b.update(modelo="bairro_noite", var="x"), "var 'x' inválida para bairro_noite (calmo|vigia)"),
+    (lambda b: b.update(modelo="carta_aberta", var="x"), "var 'x' inválida para carta_aberta (sem variantes)"),
+    (lambda b: b.update(modelo="carta_aberta", cabecalho="x" * 25), "cabecalho do tema com 1 a 24 caracteres"),
+    (lambda b: b.update(modelo="carta_aberta", cabecalho=""), "cabecalho do tema com 1 a 24 caracteres"),
+    (lambda b: b.update(modelo="carta_aberta", linhas=2), "linhas precisa ser inteiro entre 3 e 10"),
+    (lambda b: b.update(modelo="carta_aberta", linhas=11), "linhas precisa ser inteiro entre 3 e 10"),
+    (lambda b: b.update(modelo="carta_aberta", linhas="6"), "linhas precisa ser inteiro entre 3 e 10"),
+    (lambda b: b.update(modelo="carta_aberta", linhas=True), "linhas precisa ser inteiro entre 3 e 10"),
+    (lambda b: b.update(modelo="relogio_meia_noite", rotulo="x" * 25), "rotulo do tema com 1 a 24 caracteres"),
+    (lambda b: b.update(modelo="linha_tempo", marcos=[{"data": "1"}, {"data": "2"}], marcador="barco"), "marcador inválido: 'barco' (navio|ponto|lua)"),
+    (lambda b: b.update(modelo="tribunal", marcador="lua"), "marcador só vale em linha_tempo"),
+    (lambda b: b.update(modelo="tribunal", cabecalho="x"), "cabecalho só vale em carta_aberta"),
+    (lambda b: b.update(modelo="carta_aberta", rotulo="x"), "rotulo só vale em relogio_meia_noite"),
 ])
 def test_validar_tema_erros(tmp_path, mut, trecho):
     ep = _ep_tema()
@@ -1189,6 +1205,29 @@ def test_validar_tema_alias_e_variantes(tmp_path):
     assert _erros(tmp_path, ep) == []
     ep = _ep_tema()
     ep["cenas"][1]["beats"].append({"faz": "tema", "modelo": "corte_brigue", "var": "agua", "lado": "esq"})
+    assert _erros(tmp_path, ep) == []
+
+
+@pytest.mark.parametrize("beat", [
+    {"modelo": "tribunal"},                                                         # padrão (sem var) segue válido
+    {"modelo": "tribunal", "var": "justica", "rotulos": ["esquerda", "direita"]},
+    {"modelo": "carta_aberta"},
+    {"modelo": "carta_aberta", "cabecalho": {"pt": "Inferno"}, "linhas": 3},
+    {"modelo": "carta_aberta", "cabecalho": "x" * 24, "linhas": 10},
+    {"modelo": "relogio_meia_noite", "var": "quinze", "rotulo": "00:15"},
+    {"modelo": "relogio_meia_noite"},
+    {"modelo": "bairro_noite"},
+    {"modelo": "bairro_noite", "var": "calmo"},
+    {"modelo": "bairro_noite", "var": "vigia"},
+    {"modelo": "noite_jazz"},
+    {"modelo": "linha_tempo", "marcos": [{"data": "1918", "t": "a"}, {"data": "1919", "t": "b"}]},
+    {"modelo": "linha_tempo", "marcador": "navio", "marcos": [{"data": "1918"}, {"data": "1919"}]},
+    {"modelo": "linha_tempo", "marcador": "ponto", "marcos": [{"data": "1918"}, {"data": "1919"}]},
+    {"modelo": "linha_tempo", "marcador": "lua", "marcos": [{"data": "1918"}, {"data": "1919"}]},
+])
+def test_validar_temas_noir_e_variantes_ok(tmp_path, beat):
+    ep = _ep_tema()
+    ep["cenas"][1]["beats"].append({"faz": "tema", "lado": "esq", **beat})
     assert _erros(tmp_path, ep) == []
 
 

@@ -408,6 +408,363 @@
    }
   },
   {
+   "id": "c08",
+   "tipo": "doc",
+   "fundo": "escuro",
+   "palco": {
+    "tipo": "escuro"
+   },
+   "dur": 16,
+   "dur_piso": true,
+   "beats": [
+    {
+     "faz": "tema",
+     "modelo": "carta_aberta",
+     "s": 0.5,
+     "tid": "c08-t0",
+     "lado": "dir",
+     "cabecalho": "Inferno",
+     "linhas": 6
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "carta",
+     "s": 1.5,
+     "lado": "esq"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "vela",
+     "s": 6.0,
+     "lado": "esq"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "lua",
+     "s": 10.5,
+     "lado": "esq"
+    }
+   ],
+   "saida": {
+    "transicao": "fade",
+    "dur": 0.3
+   }
+  },
+  {
+   "id": "c09",
+   "tipo": "doc",
+   "fundo": "escuro",
+   "palco": {
+    "tipo": "escuro"
+   },
+   "dur": 16,
+   "dur_piso": true,
+   "beats": [
+    {
+     "faz": "tema",
+     "modelo": "relogio_meia_noite",
+     "s": 0.5,
+     "tid": "c09-t0",
+     "lado": "dir",
+     "var": "quinze",
+     "rotulo": "00:15"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "porta",
+     "s": 1.5,
+     "lado": "esq"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "distintivo",
+     "s": 6.0,
+     "lado": "esq"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "vela",
+     "s": 10.5,
+     "lado": "esq"
+    }
+   ],
+   "saida": {
+    "transicao": "fade",
+    "dur": 0.3
+   }
+  },
+  {
+   "id": "c10",
+   "tipo": "doc",
+   "fundo": "escuro",
+   "palco": {
+    "tipo": "escuro"
+   },
+   "dur": 16,
+   "dur_piso": true,
+   "beats": [
+    {
+     "faz": "tema",
+     "modelo": "bairro_noite",
+     "s": 0.5,
+     "tid": "c10-t0",
+     "lado": "dir",
+     "var": "calmo"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "loja",
+     "s": 1.5,
+     "lado": "esq"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "notas",
+     "s": 6.0,
+     "lado": "esq"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "porta",
+     "s": 10.5,
+     "lado": "esq"
+    }
+   ],
+   "saida": {
+    "transicao": "fade",
+    "dur": 0.3
+   }
+  },
+  {
+   "id": "c11",
+   "tipo": "doc",
+   "fundo": "escuro",
+   "palco": {
+    "tipo": "escuro"
+   },
+   "dur": 16,
+   "dur_piso": true,
+   "beats": [
+    {
+     "faz": "tema",
+     "modelo": "bairro_noite",
+     "s": 0.5,
+     "tid": "c11-t0",
+     "lado": "dir",
+     "var": "vigia"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "carta",
+     "s": 1.5,
+     "lado": "esq"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "distintivo",
+     "s": 6.0,
+     "lado": "esq"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "lua",
+     "s": 10.5,
+     "lado": "esq"
+    }
+   ],
+   "saida": {
+    "transicao": "fade",
+    "dur": 0.3
+   }
+  },
+  {
+   "id": "c12",
+   "tipo": "doc",
+   "fundo": "escuro",
+   "palco": {
+    "tipo": "escuro"
+   },
+   "dur": 16,
+   "dur_piso": true,
+   "beats": [
+    {
+     "faz": "tema",
+     "modelo": "noite_jazz",
+     "s": 0.5,
+     "tid": "c12-t0",
+     "lado": "dir"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "trompete",
+     "s": 1.5,
+     "lado": "esq"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "notas",
+     "s": 6.0,
+     "lado": "esq"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "loja",
+     "s": 10.5,
+     "lado": "esq"
+    }
+   ],
+   "saida": {
+    "transicao": "fade",
+    "dur": 0.3
+   }
+  },
+  {
+   "id": "c13",
+   "tipo": "doc",
+   "fundo": "escuro",
+   "palco": {
+    "tipo": "escuro"
+   },
+   "dur": 16,
+   "dur_piso": true,
+   "beats": [
+    {
+     "faz": "tema",
+     "modelo": "tribunal",
+     "s": 0.5,
+     "tid": "c13-t0",
+     "lado": "dir",
+     "var": "justica",
+     "rotulos": [
+      "esquerda",
+      "direita"
+     ]
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "distintivo",
+     "s": 1.5,
+     "lado": "esq"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "trompete",
+     "s": 6.0,
+     "lado": "esq"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "carta",
+     "s": 10.5,
+     "lado": "esq"
+    }
+   ],
+   "saida": {
+    "transicao": "fade",
+    "dur": 0.3
+   }
+  },
+  {
+   "id": "c14",
+   "tipo": "doc",
+   "fundo": "escuro",
+   "palco": {
+    "tipo": "escuro"
+   },
+   "dur": 16,
+   "dur_piso": true,
+   "beats": [
+    {
+     "faz": "tema",
+     "modelo": "linha_tempo",
+     "s": 0.5,
+     "tid": "c14-t0",
+     "lado": "dir",
+     "marcador": "ponto",
+     "marcos": [
+      {
+       "data": "1918",
+       "t": "a primeira"
+      },
+      {
+       "data": "1919",
+       "t": "a carta"
+      },
+      {
+       "data": "1920",
+       "t": "o tribunal"
+      }
+     ]
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "lua",
+     "s": 1.5,
+     "lado": "esq"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "porta",
+     "s": 6.0,
+     "lado": "esq"
+    }
+   ],
+   "saida": {
+    "transicao": "fade",
+    "dur": 0.3
+   }
+  },
+  {
+   "id": "c15",
+   "tipo": "doc",
+   "fundo": "escuro",
+   "palco": {
+    "tipo": "escuro"
+   },
+   "dur": 16,
+   "dur_piso": true,
+   "beats": [
+    {
+     "faz": "tema",
+     "modelo": "linha_tempo",
+     "s": 0.5,
+     "tid": "c15-t0",
+     "lado": "dir",
+     "marcador": "lua",
+     "marcos": [
+      {
+       "data": "1918",
+       "t": "a primeira"
+      },
+      {
+       "data": "1919",
+       "t": "a carta"
+      },
+      {
+       "data": "1920",
+       "t": "o tribunal"
+      }
+     ]
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "vela",
+     "s": 1.5,
+     "lado": "esq"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "loja",
+     "s": 6.0,
+     "lado": "esq"
+    }
+   ],
+   "saida": {
+    "transicao": "fade",
+    "dur": 0.3
+   }
+  },
+  {
    "id": "c901",
    "tipo": "telafinal",
    "fundo": "escuro",

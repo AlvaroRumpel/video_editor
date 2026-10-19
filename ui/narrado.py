@@ -50,7 +50,8 @@ RITMO_MAX_TEMA = 4.0   # idem, em episódio que usa `tema`/`detalhe` (spec 2026-
 # beats `detalhe` (ícones de motion/kit/icones.js) e `tema` (modelos de motion/kit/temas.js)
 ICONES = ("nuvem_chuva", "relampago", "ondas", "vento", "caveira", "carimbo", "calendario", "regua", "lupa", "balanca",
           "martelo", "telegrama", "bandeira", "bussola", "ampulheta", "interrogacao", "moeda", "barril", "mala", "jornal",
-          "relogio", "navio", "check", "cadeado")                      # = chaves de window.__icones (test_motion confere)
+          "relogio", "navio", "check", "cadeado",
+          "carta", "loja", "porta", "lua", "notas", "trompete", "distintivo", "vela")   # = chaves de window.__icones (test_motion confere)
 SOBRE_DETALHE = ("tela", "navio", "mapa")
 LADOS_DETALHE = ("esq", "centro", "dir")
 DUR_DETALHE, DUR_DETALHE_MIN, DUR_DETALHE_MAX = 2.5, 1.5, 3.0
@@ -63,10 +64,18 @@ TEMAS = {   # modelo: campos obrigatórios, variantes (a 1ª é a padrão), exig
     "rota_mapa": {"obrig": ("trajetos",), "vars": ("reta", "tempestade"), "mapa": True},
     "corte_brigue": {"obrig": (), "vars": ("luzes", "agua", "segundo_conves")},
     "linha_tempo": {"obrig": ("marcos",), "vars": ()},
-    "tribunal": {"obrig": (), "vars": ()},
+    "tribunal": {"obrig": (), "vars": ("justica",)},      # sem var = balança + moedas + navio + lupa (Mary Celeste)
     "seguro": {"obrig": ("valor",), "vars": ()},
     "barris_contador": {"obrig": ("valor",), "vars": ()},
+    "carta_aberta": {"obrig": (), "vars": ()},
+    "relogio_meia_noite": {"obrig": (), "vars": ("quinze",)},
+    "bairro_noite": {"obrig": (), "vars": ("calmo", "vigia")},
+    "noite_jazz": {"obrig": (), "vars": ()},
 }
+MARCADORES = ("navio", "ponto", "lua")          # linha_tempo.marcador (a 1ª é a padrão)
+LINHAS_CARTA = (3, 10)                          # carta_aberta.linhas
+TEXTO_TEMA_MAX = 24                             # carta_aberta.cabecalho, relogio_meia_noite.rotulo
+CAMPOS_TEMA = {"cabecalho": "carta_aberta", "linhas": "carta_aberta", "rotulo": "relogio_meia_noite", "marcador": "linha_tempo"}
 CENA_RE = re.compile(r"c\d{2,3}")
 TEXTO_DETALHE_MAX = 24
 TEMA_ENTRA = 0.5             # `de: cena`: o tema entra 0,5 s depois do início da fala
@@ -350,6 +359,16 @@ def _v_tema(b: dict, ep: dict, c: dict, lang: str, ws: list, e) -> None:
     if "destaque" in b and not (isinstance(b["destaque"], int) and not isinstance(b["destaque"], bool)
                                 and 1 <= b["destaque"] <= (b["valor"] if isinstance(b.get("valor"), int) else 5000)):
         e("destaque precisa ser inteiro entre 1 e valor")
+    for campo, dono in CAMPOS_TEMA.items():
+        if campo in b and modelo != dono:
+            e(f"{campo} só vale em {dono}")
+    for campo in ("cabecalho", "rotulo"):
+        if campo in b and not _txt_ok(b[campo], lang, TEXTO_TEMA_MAX):
+            e(f"{campo} do tema com 1 a {TEXTO_TEMA_MAX} caracteres")
+    if "linhas" in b and not (isinstance(b["linhas"], int) and not isinstance(b["linhas"], bool) and LINHAS_CARTA[0] <= b["linhas"] <= LINHAS_CARTA[1]):
+        e(f"linhas precisa ser inteiro entre {LINHAS_CARTA[0]} e {LINHAS_CARTA[1]}")
+    if "marcador" in b and b["marcador"] not in MARCADORES:
+        e(f"marcador inválido: {b['marcador']!r} ({'|'.join(MARCADORES)})")
     if "rotulos" in b:
         r = _loc(b["rotulos"], lang)
         if not (isinstance(r, list) and len(r) <= 3 and all(isinstance(x, str) and len(x) <= 24 for x in r)):

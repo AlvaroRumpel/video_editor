@@ -71,7 +71,10 @@
     const turb = svg("feTurbulence", { type: "fractalNoise", baseFrequency: 0.03, numOctaves: 1, seed: 1 });
     const f = svg("filter", { id: "k-tremor", x: "-5%", y: "-5%", width: "110%", height: "110%" });
     f.append(turb, svg("feDisplacementMap", { in: "SourceGraphic", scale: 1.6 }));
-    d.append(pat, f);
+    const rg = svg("radialGradient", { id: "k-halo" });           // halo suave em acento (lua, vela)
+    rg.append(svg("stop", { offset: "0%", style: "stop-color:var(--k-acento);stop-opacity:1" }),
+      svg("stop", { offset: "100%", style: "stop-color:var(--k-acento);stop-opacity:0" }));
+    d.append(pat, f, rg);
     s.appendChild(d);
     document.body.appendChild(s);
     KIT.pintor((t) => turb.setAttribute("seed", String(Math.floor(t * 12) % 9)));
@@ -89,6 +92,59 @@
     HACH(g, "M-14 -46Q-44 -26 -42 6L-14 6Z");
     P(g, "M52 14L70 4M-14 -50L-14 -56", { stroke: cor });
     return { v1, v2, v3 };
+  }
+
+  // ---------- peças compartilhadas com os temas noir (spec 2026-10-18)
+  const rnd = (s) => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };   // pseudo-aleatório fixo por semente
+  const brilho = (pai, x, y, r, o = {}) => P(pai, `M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}Z`,
+    { fill: o.fill || TINTA, stroke: null });                               // estrela de 4 pontas (cintilar)
+  function desenhaLua(g, o = {}) {                                        // crescente de raio ~50 centrada em 0,0
+    const l = P(g, "M18 -46A50 50 0 1 0 18 46A60 60 0 0 1 18 -46Z", { fill: o.fill || "#2a251c", stroke: o.cor || ACENTO, w: o.w || 2.6 });
+    HACH(g, "M18 -46A50 50 0 1 0 18 46A60 60 0 0 1 18 -46Z");
+    if (!o.fill) P(g, "M12 -40.8A43 43 0 1 0 12 40.8", { stroke: LUZ, w: 2.4, op: 0.85 });      // aro claro, concêntrico à borda de fora
+    return l;
+  }
+  function nota(g, tipo = 0, cor = TINTA) {                               // 0 colcheia, 1 par ligado, 2 semínima
+    const cab = (x, y) => g.appendChild(svg("ellipse", { cx: x, cy: y, rx: 8, ry: 5.6, fill: cor, transform: `rotate(-20 ${x} ${y})` }));
+    if (tipo === 1) {
+      cab(0, 0); cab(20, -5);
+      P(g, "M7 -2V-34M27 -7V-39", { stroke: cor, w: 2.4 });
+      P(g, "M7 -34L27 -39", { stroke: cor, w: 5 });
+    } else {
+      cab(0, 0);
+      P(g, "M7 -2V-34", { stroke: cor, w: 2.4 });
+      if (tipo === 0) P(g, "M7 -34Q19 -30 17 -16", { stroke: cor, w: 2.6 });
+    }
+    return g;
+  }
+  // grupo que sobe de y0 a y1 em laço, balançando e com fade; começa em `at` e dura até o fim de T.d
+  function flutua(T, pai, x, at, o = {}) {
+    const { tl, t } = T, { y0 = 50, y1 = -60, ciclo = 2.6, sway = 8, tipo = 0, cor = TINTA, esc = 1 } = o;
+    const a = G(pai), b = G(a), c = G(b, `scale(${esc})`);
+    nota(c, tipo, cor);
+    oc(b);
+    const n = rep(T, ciclo, at - t);
+    tl.fromTo(a, { x: x - sway }, { x: x + sway, duration: ciclo / 2, yoyo: true, repeat: 2 * n + 1, ease: "sine.inOut", immediateRender: false }, at);
+    tl.fromTo(b, { y: y0 }, { y: y1, duration: ciclo, repeat: n, ease: "none", immediateRender: false }, at);
+    tl.to(b, { keyframes: { opacity: [0, 1, 1, 0], easeEach: "none" }, duration: ciclo, repeat: n }, at);
+    return a;
+  }
+  const tubo = (g, d, w = 8) => { P(g, d, { w }); P(g, d, { w: w - 4, stroke: PRETO }); };      // tubo oco: contorno creme, miolo escuro
+  function desenhaTrompete(g) {                                             // trompete na horizontal, bocal à esquerda (-74) e campânula à direita (+84)
+    tubo(g, "M-66 -2H34");
+    tubo(g, "M-28 -2Q-46 -2 -46 14Q-46 28 -28 28H18Q32 28 32 14Q32 -2 18 -2", 7);
+    P(g, "M34 -9L74 -32Q84 0 74 32L34 9Z", { fill: PRETO });
+    HACH(g, "M54 -20L74 -32Q84 0 74 32L54 20Z");
+    P(g, "M74 -32Q84 0 74 32", { w: 3 });
+    P(g, "M-74 -2H-64", { w: 6 });
+    const botoes = [-20, -4, 12].map((x) => {
+      R(g, x - 4.5, -16, 9, 14, { fill: PRETO, w: 1.8 });
+      const bt = G(g);
+      P(bt, `M${x} -17V-24`, { w: 2 });
+      C(bt, x, -26, 3.8, { fill: ACENTO, stroke: TINTA, w: 1.2 });
+      return bt;
+    });
+    return { botoes };
   }
 
   // ---------- ícones: (g, T = {tl, t, d}, o = {texto}) → desenha em g e agenda a animação em T.tl
@@ -496,6 +552,205 @@
       tl.set(g, { x: 0 }, t + 0.95);
       KIT.cue(t + 0.7, "impacto", -12);
     },
+    // ---------- noir (spec 2026-10-18): sem violência; a ameaça vem da carta, da porta, da noite
+    carta(g, T) {
+      const { tl, t } = T;
+      R(g, -50, -10, 100, 62, { fill: "#2a251c" });
+      const aba = G(g);                                                    // fechada aponta p/ baixo; scaleY -1 abre p/ cima
+      P(aba, "M-50 -10L50 -10L0 28Z", { fill: PRETO });
+      HACH(aba, "M0 -10L50 -10L0 28Z");
+      const lacre = G(aba, "translate(0 22)");
+      P(lacre, "M-8 -9Q0 -14 8 -9Q13 0 8 9Q0 14 -8 9Q-13 0 -8 -9Z", { fill: ACENTO, stroke: PRETO, w: 1.4 });
+      P(lacre, "M-4 0H4M0 -4V4", { stroke: PRETO, w: 1.4, op: 0.6 });
+      ori(aba, 0, -10);
+      const lac2 = G(g, "translate(24 -2)");                               // o lacre rompido fica na folha
+      P(lac2, "M-7 -8Q0 -12 7 -8Q11 0 7 8Q0 12 -7 8Q-11 0 -7 -8Z", { fill: ACENTO, stroke: PRETO, w: 1.2 });
+      P(lac2, "M-3 0H3M0 -3V3", { stroke: PRETO, w: 1.2, op: 0.6 });
+      oc(lac2);
+      const fol = G(g);
+      R(fol, -38, -40, 76, 52, { fill: "#d9cdb0", stroke: PRETO, w: 1.4 });
+      [-30, -20, -10, 0].forEach((y, i) => traco(tl, P(fol, `M-28 ${y}Q-14 ${y - 3} 0 ${y}T${i % 2 ? 18 : 28} ${y}`, { stroke: PRETO, w: 1.6 }), t + 1.1 + i * 0.22, 0.3));
+      oc(fol);
+      fol.appendChild(lac2);
+      P(g, "M-50 -10L0 28L50 -10V52H-50Z", { fill: "#1c1812" });
+      HACH(g, "M0 28L50 -10V52H0Z");
+      tl.fromTo(aba, { scaleY: 1 }, { scaleY: -1, duration: 0.5, ease: "power2.inOut", immediateRender: false }, t + 0.15);
+      tl.fromTo(fol, { opacity: 0, y: 34 }, { opacity: 1, y: -18, duration: 0.65, ease: "power2.out", immediateRender: false }, t + 0.5);
+      tl.to(fol, { y: -23, duration: 0.9, yoyo: true, repeat: rep(T, 0.9, 1.2), ease: "sine.inOut" }, t + 1.2);
+      tl.to(lacre, { opacity: 0, duration: 0.15 }, t + 0.2);                // o lacre da aba some ao abrir; o da folha aparece
+      ori(lac2, 0, 0);
+      vis(tl, lac2, t + 0.9, 0.25);
+      tl.to(lac2, { scale: 1.15, duration: 0.6, yoyo: true, repeat: rep(T, 0.6, 1.2), ease: "sine.inOut" }, t + 1.2);
+      KIT.cue(t + 0.15, "whoosh", -14);
+    },
+    loja(g, T) {
+      const { tl, t } = T;
+      R(g, -58, -36, 88, 96, { fill: "#1c1812" });
+      HACH(g, "M-14 -36H30V60H-14Z");
+      R(g, -62, -48, 96, 14, { fill: "#2a251c", w: 2 });
+      const luzes = [-50, -12].map((x) => {
+        R(g, x, -26, 26, 22, { fill: "#0f0d0a", w: 1.8 });
+        const l = R(g, x + 2, -24, 22, 18, { fill: LUZ, stroke: null });
+        oc(l);
+        P(g, `M${x + 13} -26V-4M${x} -15H${x + 26}`, { w: 1.2, op: 0.8 });
+        return l;
+      });
+      R(g, -50, 24, 40, 36, { fill: "#0f0d0a", w: 1.8 });                  // vitrine
+      const vit = R(g, -48, 26, 36, 32, { fill: LUZ, stroke: null });
+      oc(vit);
+      P(g, "M-48 42H-12M-30 26V58", { w: 1, op: 0.7 });
+      R(g, -2, 24, 26, 36, { fill: "#2a251c", w: 1.8 });                   // porta
+      C(g, 17, 44, 2, { fill: TINTA, stroke: null });
+      const toldo = G(g);                                                  // toldo listrado
+      for (let i = 0; i < 6; i++) {
+        const x = -62 + i * 16;
+        P(toldo, `M${x} 0H${x + 16}V14Q${x + 12} 20 ${x + 8} 14Q${x + 4} 20 ${x} 14Z`, { fill: i % 2 ? PRETO : ACENTO, w: 1.6 });
+      }
+      ori(toldo, -14, 0);
+      const placa = G(g);
+      P(placa, "M30 -10H72", { w: 3 });
+      const sin = G(placa, "translate(56 -10)");
+      P(sin, "M-12 0L-12 8M12 0L12 8", { w: 1.2 });
+      R(sin, -18, 8, 36, 26, { fill: "#2a251c", w: 2 });
+      TX(sin, 0, 28, "M", 20, { cor: ACENTO, peso: 700 });
+      ori(sin, 0, 0);
+      P(g, "M-70 60H80", { w: 1.6, op: 0.6 });
+      tl.fromTo(luzes[0], { opacity: 0 }, { opacity: 0.85, duration: 0.5, immediateRender: false }, t + 0.5);
+      tl.fromTo(luzes[1], { opacity: 0 }, { opacity: 0.85, duration: 0.5, immediateRender: false }, t + 1.1);
+      tl.fromTo(vit, { opacity: 0 }, { opacity: 0.6, duration: 0.3, immediateRender: false }, t + 0.2);
+      tl.to(vit, { opacity: 0.35, duration: 0.7, yoyo: true, repeat: rep(T, 0.7, 0.6), ease: "sine.inOut" }, t + 0.5);
+      tl.fromTo(sin, { rotation: -9 }, { rotation: 9, duration: 0.8, yoyo: true, repeat: rep(T, 0.8), ease: "sine.inOut", immediateRender: false }, t);
+      tl.fromTo(toldo, { skewX: -1.5 }, { skewX: 1.5, duration: 1.1, yoyo: true, repeat: rep(T, 1.1), ease: "sine.inOut", immediateRender: false }, t);
+    },
+    porta(g, T) {
+      const { tl, t } = T;
+      P(g, "M-70 60H70", { w: 2, op: 0.7 });
+      const leque = P(g, "M-33 60L33 60L62 78H-62Z", { fill: LUZ, stroke: null });   // luz que vaza no chão
+      oc(leque);
+      R(g, -42, -64, 84, 124, { fill: "#1c1812" });
+      R(g, -34, -56, 68, 112, { fill: "#2a251c", w: 1.6 });                // folha da porta (acaba a 4 px do chão)
+      R(g, -24, -48, 48, 44, { fill: PRETO, w: 1.6 });
+      HACH(g, "M0 -48H24V-4H0Z");
+      R(g, -24, 6, 48, 42, { fill: PRETO, w: 1.6 });
+      P(g, "M-18 14H18M-18 40H18", { w: 1, op: 0.5 });
+      P(g, "M-34 -36H-38M-34 30H-38", { w: 3 });
+      const macaneta = G(g);
+      C(macaneta, 22, -2, 4.5, { fill: TINTA, stroke: PRETO, w: 1 });
+      P(macaneta, "M22 -2H14", { w: 3 });
+      ori(macaneta, 22, -2);
+      const fresta = R(g, -33, 56, 66, 4, { fill: LUZ, stroke: null });
+      oc(fresta);
+      const pes = G(g);                                                    // sombras de pés cortando a luz
+      R(pes, -16, 56, 10, 4, { fill: PRETO, stroke: null });
+      R(pes, 6, 56, 10, 4, { fill: PRETO, stroke: null });
+      oc(pes);
+      ori(fresta, 0, 58);
+      tl.fromTo(fresta, { opacity: 0, scaleX: 0.15 }, { opacity: 1, scaleX: 1, duration: 1.3, ease: "power2.out", immediateRender: false }, t + 0.3);
+      tl.fromTo(leque, { opacity: 0 }, { opacity: 0.38, duration: 1.3, ease: "power2.out", immediateRender: false }, t + 0.3);
+      tl.fromTo(macaneta, { rotation: 0 }, { rotation: 22, duration: 0.2, yoyo: true, repeat: 1, ease: "sine.inOut", immediateRender: false }, t + 1.9);
+      const pisca = (at) => { tl.fromTo(pes, { opacity: 0 }, { opacity: 1, duration: 0.08, immediateRender: false }, at); tl.to(pes, { opacity: 0, duration: 0.08 }, at + 0.7); };
+      pisca(t + 1.3);
+      pisca(t + 2.4);
+      KIT.cue(t + 0.3, "tique", -12);
+    },
+    lua(g, T) {
+      const { tl, t } = T;
+      const halo = C(g, -8, 0, 80, { fill: "url(#k-halo)", stroke: null });
+      halo.setAttribute("opacity", 0.3);
+      const m = G(g, "translate(-10 0)");
+      desenhaLua(m, {});
+      ori(m, 0, 0);
+      tl.fromTo(m, { rotation: -4, opacity: 0 }, { rotation: 4, opacity: 1, duration: 1.4, ease: "sine.inOut", yoyo: true, repeat: rep(T, 1.4), immediateRender: false }, t);
+      tl.to(halo, { opacity: 0.6, duration: 0.9, yoyo: true, repeat: rep(T, 0.9), ease: "sine.inOut" }, t);
+      [[44, -42, 9, 0.5], [60, 6, 7, 0.9], [36, 46, 6, 0.7], [-62, -52, 6, 0.6]].forEach(([x, y, r, per], i) => {
+        const e = brilho(g, x, y, r, { fill: i === 0 ? LUZ : TINTA });
+        ori(e, x, y);
+        tl.fromTo(e, { scale: 0.25, opacity: 0.4 }, { scale: 1, opacity: 1, duration: per, yoyo: true, repeat: rep(T, per, 0.2 + i * 0.25), ease: "sine.inOut", immediateRender: false }, t + 0.2 + i * 0.25);
+      });
+    },
+    notas(g, T) {
+      const { t } = T;
+      P(g, "M-70 66H70", { w: 1.2, op: 0.4 });
+      [[-44, 0, 0, TINTA], [-14, 0.65, 1, ACENTO], [16, 1.3, 2, TINTA], [46, 1.95, 0, TINTA]].forEach(([x, at, tipo, cor]) => {
+        flutua(T, g, x, t + at, { y0: 56, y1: -64, ciclo: 2.6, sway: 8, tipo, cor, esc: 1.15 });
+      });
+    },
+    trompete(g, T) {
+      const { tl, t } = T;
+      const tr = G(g, "translate(-20 14) scale(0.78)");
+      const { botoes } = desenhaTrompete(tr);
+      ori(tr, 0, 10);
+      tl.fromTo(tr, { rotation: -3 }, { rotation: 3, duration: 0.7, yoyo: true, repeat: rep(T, 0.7), ease: "sine.inOut", immediateRender: false }, t);
+      botoes.forEach((b, i) => tl.fromTo(b, { y: 0 }, { y: 4, duration: 0.14 + i * 0.05, yoyo: true, repeat: rep(T, 0.14 + i * 0.05, 0.3), ease: "none", immediateRender: false }, t + 0.3 + i * 0.12));
+      [0, 1, 2].forEach((i) => {                                           // ondas de som saindo da campânula
+        const a = P(g, `M${46 + i * 10} -12Q${52 + i * 10} 0 ${46 + i * 10} 12`, { stroke: ACENTO, w: 2.2 });
+        oc(a);
+        tl.fromTo(a, { opacity: 0 }, { opacity: 1, duration: 0.3, yoyo: true, repeat: rep(T, 0.6, 0.2 + i * 0.2), immediateRender: false }, t + 0.2 + i * 0.2);
+      });
+      [[50, 0, 1, TINTA], [58, 0.8, 0, ACENTO], [44, 1.6, 2, TINTA]].forEach(([x, at, tipo, cor]) => {
+        flutua(T, g, x, t + 0.3 + at, { y0: 10, y1: -64, ciclo: 2.4, sway: 6, tipo, cor, esc: 0.8 });
+      });
+      KIT.cue(t + 0.3, "ping", -14);
+    },
+    distintivo(g, T) {
+      const { tl, t } = T, id = `kc${++uid}`;
+      const pts = [];
+      for (let i = 0; i < 10; i++) {
+        const a = (i * Math.PI) / 5 - Math.PI / 2, r = i % 2 ? 24 : 56;
+        pts.push(`${(Math.cos(a) * r).toFixed(1)} ${(Math.sin(a) * r).toFixed(1)}`);
+      }
+      const forma = `M${pts.join("L")}Z`;
+      const cp = svg("clipPath", { id });
+      cp.appendChild(svg("path", { d: forma }));
+      g.appendChild(cp);
+      const b = G(g, "translate(0 4)");
+      P(b, forma, { fill: "#2a251c", w: 3 });
+      HACH(b, forma);
+      for (let i = 0; i < 10; i += 2) {
+        const a = (i * Math.PI) / 5 - Math.PI / 2;
+        C(b, Math.cos(a) * 56, Math.sin(a) * 56, 5.5, { fill: TINTA, w: 1.4 });
+      }
+      C(b, 0, 0, 17, { fill: PRETO, w: 2 });
+      C(b, 0, 0, 11, { fill: "none", stroke: ACENTO, w: 1.6 });
+      brilho(b, 0, 0, 8, { fill: ACENTO });
+      const faixa = G(b);                                                  // brilho que varre a estrela (recortado nela)
+      faixa.setAttribute("clip-path", `url(#${id})`);
+      const luz = G(faixa, "rotate(25)");
+      R(luz, -9, -90, 18, 180, { fill: LUZ, stroke: null }).setAttribute("opacity", 0.6);
+      R(luz, 12, -90, 5, 180, { fill: LUZ, stroke: null }).setAttribute("opacity", 0.4);
+      tl.fromTo(luz, { x: -90 }, { x: 90, duration: 1.1, ease: "power1.inOut", repeat: rep(T, 1.7, 0.4), repeatDelay: 0.6, immediateRender: false }, t + 0.4);
+      ori(b, 0, 0);
+      tl.fromTo(b, { rotation: -6, scale: 0.4, opacity: 0 }, { rotation: 0, scale: 1, opacity: 1, duration: 0.5, ease: "back.out(2)", immediateRender: false }, t);
+      tl.to(b, { rotation: 4, duration: 1.0, yoyo: true, repeat: rep(T, 1.0, 0.6), ease: "sine.inOut" }, t + 0.6);
+      [[0, -62, 7], [-54, -18, 5], [54, -18, 5]].forEach(([x, y, r], i) => {
+        const e = brilho(g, x, y + 4, r, { fill: LUZ });
+        ori(e, x, y + 4);
+        tl.fromTo(e, { scale: 0.2, opacity: 0.3 }, { scale: 1, opacity: 1, duration: 0.45, yoyo: true, repeat: rep(T, 0.9, 0.5 + i * 0.3), ease: "sine.inOut", immediateRender: false }, t + 0.5 + i * 0.3);
+      });
+      KIT.cue(t + 0.4, "ping", -12);
+    },
+    vela(g, T) {
+      const { tl, t } = T;
+      const halo = C(g, 0, -26, 70, { fill: "url(#k-halo)", stroke: null });
+      halo.setAttribute("opacity", 0.3);
+      P(g, "M-36 68Q-36 58 -22 58H22Q36 58 36 68Z", { fill: "#2a251c" });
+      P(g, "M-15 4Q-15 -2 -9 -2H9Q15 -2 15 4V58H-15Z", { fill: "#d9cdb0", stroke: TINTA });
+      HACH(g, "M2 -2H9Q15 -2 15 4V58H2Z");
+      const gota = P(g, "M-8 -1Q-8 14 -11 20Q-6 25 -4 18Q-3 8 -2 -1Z", { fill: "#d9cdb0", stroke: TINTA, w: 1.4 });
+      ori(gota, -5, -1);
+      tl.fromTo(gota, { scaleY: 0.45 }, { scaleY: 1, duration: Math.max(1.5, T.d - 0.4), ease: "sine.inOut", immediateRender: false }, t);
+      P(g, "M0 -2V-10", { w: 2.2 });
+      const ch = G(g, "translate(0 -10)");
+      const ext = G(ch);
+      P(ext, "M0 -38Q12 -20 8 -8Q5 0 0 0Q-5 0 -8 -8Q-12 -20 0 -38Z", { fill: LUZ, stroke: ACENTO, w: 1.6 });
+      const int = G(ext);
+      P(int, "M0 -22Q5 -12 3 -6Q0 -2 -3 -6Q-5 -12 0 -22Z", { fill: CREME, stroke: null });
+      ori(ext, 0, 0);
+      ori(int, 0, 0);
+      tl.fromTo(ext, { skewX: -5, scaleY: 0.94 }, { skewX: 5, scaleY: 1.06, duration: 0.23, yoyo: true, repeat: rep(T, 0.23), ease: "sine.inOut", immediateRender: false }, t);
+      tl.fromTo(int, { scaleY: 0.85, scaleX: 1.1 }, { scaleY: 1.1, scaleX: 0.9, duration: 0.31, yoyo: true, repeat: rep(T, 0.31), ease: "sine.inOut", immediateRender: false }, t);
+      tl.fromTo(halo, { opacity: 0.25 }, { opacity: 0.55, duration: 0.37, yoyo: true, repeat: rep(T, 0.37), ease: "sine.inOut", immediateRender: false }, t);
+    },
   };
 
   // ---------- beat detalhe: caixa HUD com o ícone; fixo na tela, no ponto do mapa ou preso ao navio do tema
@@ -539,5 +794,5 @@
   const W2 = () => (V ? 540 : 960);
 
   window.__icones = ICONES;
-  window.__tinta = { TINTA, PRETO, ACENTO, VERM, LUZ, CREME, A, G, P, C, R, TX, HACH, oc, ori, vis, some, traco, rep, NUM, defs, desenhaNavio };
+  window.__tinta = { TINTA, PRETO, ACENTO, VERM, LUZ, CREME, A, G, P, C, R, TX, HACH, oc, ori, vis, some, traco, rep, NUM, defs, desenhaNavio, desenhaLua, desenhaTrompete, nota, flutua, brilho, rnd };
 })();
