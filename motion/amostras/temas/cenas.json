@@ -765,6 +765,208 @@
    }
   },
   {
+   "id": "c16",
+   "tipo": "doc",
+   "fundo": "escuro",
+   "palco": {
+    "tipo": "escuro"
+   },
+   "dur": 16,
+   "dur_piso": true,
+   "beats": [
+    {
+     "faz": "tema",
+     "modelo": "encosta_noite",
+     "var": "vazia",
+     "s": 0.5,
+     "lado": "dir"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "barraca",
+     "s": 1,
+     "dur": 2.6,
+     "lado": "esq"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "lanterna",
+     "s": 5,
+     "dur": 2.6,
+     "lado": "esq"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "pegadas",
+     "s": 9,
+     "dur": 2.6,
+     "lado": "esq"
+    }
+   ],
+   "saida": {
+    "transicao": "fade",
+    "dur": 0.3
+   }
+  },
+  {
+   "id": "c17",
+   "tipo": "doc",
+   "fundo": "escuro",
+   "palco": {
+    "tipo": "escuro"
+   },
+   "dur": 16,
+   "dur_piso": true,
+   "beats": [
+    {
+     "faz": "tema",
+     "modelo": "trilha_busca",
+     "s": 0.5,
+     "lado": "dir",
+     "rotulos": [
+      "barraca",
+      "cedro",
+      "ravina"
+     ]
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "arvore",
+     "s": 1,
+     "dur": 2.6,
+     "lado": "esq"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "fogueira",
+     "s": 5,
+     "dur": 2.6,
+     "lado": "esq"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "termometro",
+     "s": 9,
+     "dur": 2.6,
+     "lado": "esq",
+     "texto": "-25°"
+    }
+   ],
+   "saida": {
+    "transicao": "fade",
+    "dur": 0.3
+   }
+  },
+  {
+   "id": "c18",
+   "tipo": "doc",
+   "fundo": "escuro",
+   "palco": {
+    "tipo": "escuro"
+   },
+   "dur": 16,
+   "dur_piso": true,
+   "beats": [
+    {
+     "faz": "tema",
+     "modelo": "placa_neve",
+     "s": 0.5,
+     "lado": "dir",
+     "rotulos": [
+      "28°",
+      "13"
+     ]
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "floco",
+     "s": 1,
+     "dur": 2.6,
+     "lado": "esq"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "camera",
+     "s": 5,
+     "dur": 2.6,
+     "lado": "esq"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "telefone",
+     "s": 9,
+     "dur": 2.6,
+     "lado": "esq"
+    }
+   ],
+   "saida": {
+    "transicao": "fade",
+    "dur": 0.3
+   }
+  },
+  {
+   "id": "c19",
+   "tipo": "doc",
+   "fundo": "escuro",
+   "palco": {
+    "tipo": "escuro"
+   },
+   "dur": 16,
+   "dur_piso": true,
+   "beats": [
+    {
+     "faz": "tema",
+     "modelo": "bolas_fogo",
+     "s": 0.5,
+     "lado": "dir"
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "radiacao",
+     "s": 1,
+     "dur": 2.6,
+     "lado": "esq"
+    }
+   ],
+   "saida": {
+    "transicao": "fade",
+    "dur": 0.3
+   }
+  },
+  {
+   "id": "c20",
+   "tipo": "doc",
+   "fundo": "escuro",
+   "palco": {
+    "tipo": "escuro"
+   },
+   "dur": 16,
+   "dur_piso": true,
+   "beats": [
+    {
+     "faz": "tema",
+     "modelo": "placa_neve",
+     "var": "corte",
+     "s": 0.5,
+     "lado": "centro",
+     "rotulos": [
+      "28°"
+     ]
+    },
+    {
+     "faz": "detalhe",
+     "modelo": "barraca",
+     "s": 3,
+     "dur": 2.6,
+     "lado": "esq"
+    }
+   ],
+   "saida": {
+    "transicao": "fade",
+    "dur": 0.3
+   }
+  },
+  {
    "id": "c901",
    "tipo": "telafinal",
    "fundo": "escuro",

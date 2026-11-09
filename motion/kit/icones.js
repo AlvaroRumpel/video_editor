@@ -147,8 +147,221 @@
     return { botoes };
   }
 
+  // ---------- peças de neve e montanha (spec 2026-11-09)
+  // flocos caindo em laço dentro de [x0,x1] x [y0,y1]; `de` = início absoluto, `ate` = fim absoluto da cobertura
+  function nevar(tl, g, de, ate, o = {}) {
+    const { x0 = -70, x1 = 70, y0 = -70, y1 = 70, n = 9, r = 2.4, ciclo = 2.4, deriva = 10, sem = 1 } = o;
+    for (let i = 0; i < n; i++) {
+      const x = x0 + (x1 - x0) * rnd(i * 3 + sem), cic = ciclo * (0.75 + rnd(i + 7 * sem) * 0.5), at = de + rnd(i * 5 + sem) * cic;
+      const f = C(g, x, y0, r * (0.6 + rnd(i + 11 * sem) * 0.7), { fill: CREME, stroke: null });
+      oc(f);
+      const k = Math.max(0, Math.ceil((ate - at) / cic) - 1);
+      tl.fromTo(f, { y: 0, x: 0, opacity: 0.9 }, { y: y1 - y0, x: deriva * (rnd(i + 3) - 0.3), opacity: 0.15, duration: cic, repeat: k, ease: "none", immediateRender: false }, at);
+    }
+  }
+  function desenhaBarraca(g, o = {}) {                                     // barraca de cumeeira, vista de frente, base em y=0, largura ~120
+    P(g, "M-60 0L-30 -58H30L60 0Z", { fill: o.fill || PRETO, w: 2.6 });
+    HACH(g, "M0 -58H30L60 0H0Z");
+    const luz = P(g, "M-16 0L0 -40L16 0Z", { fill: LUZ, stroke: null });
+    luz.setAttribute("opacity", 0);
+    P(g, "M0 -40L-16 0M0 -40L16 0", { w: 1.8 });
+    P(g, "M-30 -58V-70M30 -58V-70", { w: 2.4 });
+    P(g, "M-30 -70L-52 -40M30 -70L52 -40", { w: 1, op: 0.55 });             // estais
+    const aba = P(g, "M16 0L0 -40L26 -6Z", { fill: "#2a251c", w: 1.6 });
+    return { luz, aba };
+  }
+  function desenhaPinheiro(g, h = 1, o = {}) {                             // conífera de 3 andares com neve no topo, base em y=0
+    P(g, `M0 0V${-14 * h}`, { w: 4 });
+    [[-14, 52, 40], [-44, 42, 36], [-72, 30, 32]].forEach(([y, w, alt]) => {
+      P(g, `M${-w * h} ${y * h}L0 ${(y - alt) * h}L${w * h} ${y * h}Z`, { fill: o.fill || PRETO, w: 2 });
+      HACH(g, `M0 ${(y - alt) * h}L${w * h} ${y * h}H0Z`);
+      P(g, `M${-w * h * 0.45} ${(y - alt * 0.55) * h}L0 ${(y - alt) * h}L${w * h * 0.45} ${(y - alt * 0.55) * h}`, { stroke: CREME, w: 3 });
+    });
+  }
+  function desenhaChama(g, esc = 1) {                                      // chama em gota com miolo claro (base em 0,0)
+    const ext = G(g, `scale(${esc})`);
+    P(ext, "M0 -38Q12 -20 8 -8Q5 0 0 0Q-5 0 -8 -8Q-12 -20 0 -38Z", { fill: LUZ, stroke: ACENTO, w: 1.6 });
+    const int = G(ext);
+    P(int, "M0 -22Q5 -12 3 -6Q0 -2 -3 -6Q-5 -12 0 -22Z", { fill: CREME, stroke: null });
+    return { ext, int };
+  }
+  function trefolio(g, r0 = 12, r1 = 46) {                                 // símbolo de radiação: 3 setores + centro
+    for (let i = 0; i < 3; i++) {
+      const a0 = (i * 120 - 30) * Math.PI / 180, a1 = (i * 120 + 30) * Math.PI / 180;
+      const p = (r, a) => `${(Math.cos(a) * r).toFixed(1)} ${(Math.sin(a) * r).toFixed(1)}`;
+      P(g, `M${p(r0 + 4, a0)}L${p(r1, a0)}A${r1} ${r1} 0 0 1 ${p(r1, a1)}L${p(r0 + 4, a1)}A${r0 + 4} ${r0 + 4} 0 0 0 ${p(r0 + 4, a0)}Z`, { fill: ACENTO, stroke: PRETO, w: 1.6 });
+    }
+    C(g, 0, 0, r0, { fill: ACENTO, stroke: PRETO, w: 1.6 });
+  }
+
   // ---------- ícones: (g, T = {tl, t, d}, o = {texto}) → desenha em g e agenda a animação em T.tl
   const ICONES = {
+    barraca(g, T) {
+      const { tl, t } = T;
+      P(g, "M-76 44H76", { w: 1.6, op: 0.6 });
+      P(g, "M-70 44Q-40 36 -10 44M10 44Q44 34 74 44", { w: 1.2, op: 0.4 });
+      const b = G(g, "translate(0 44)");
+      const { luz, aba } = desenhaBarraca(b);
+      ori(aba, 0, -40);
+      tl.fromTo(aba, { rotation: -4 }, { rotation: 10, duration: 0.35, yoyo: true, repeat: rep(T, 0.35), ease: "sine.inOut", immediateRender: false }, t);
+      tl.fromTo(luz, { opacity: 0.15 }, { opacity: 0.55, duration: 0.6, yoyo: true, repeat: rep(T, 0.6), ease: "sine.inOut", immediateRender: false }, t);
+      nevar(tl, g, t, t + T.d, { y0: -78, y1: 44, n: 10, deriva: -18 });
+    },
+    floco(g, T) {
+      const { tl, t } = T;
+      const f = G(g);
+      for (let i = 0; i < 6; i++) {
+        const a = G(f, `rotate(${i * 60})`);
+        P(a, "M0 0V-50", { w: 3, stroke: i % 2 ? TINTA : CREME });
+        P(a, "M0 -22L-12 -34M0 -22L12 -34M0 -36L-8 -45M0 -36L8 -45", { w: 2.2 });
+      }
+      C(f, 0, 0, 6, { fill: ACENTO, stroke: CREME, w: 1.6 });
+      ori(f, 0, 0);
+      tl.fromTo(f, { rotation: 0, scale: 0.5, opacity: 0 }, { rotation: 30, scale: 1, opacity: 1, duration: 0.6, ease: "back.out(1.6)", immediateRender: false }, t);
+      tl.to(f, { rotation: 30 + 40 * T.d, duration: T.d - 0.6, ease: "none" }, t + 0.6);
+      nevar(tl, g, t + 0.2, t + T.d, { n: 8, r: 2, deriva: 14, sem: 4 });
+    },
+    lanterna(g, T) {
+      const { tl, t } = T;
+      const raio = P(g, "M-6 -14L74 -58Q86 -20 74 6L-6 2Z", { fill: LUZ, stroke: null });
+      raio.setAttribute("opacity", 0);
+      const corpo = G(g, "rotate(-14)");
+      R(corpo, -74, -12, 56, 24, { fill: "#2a251c", rx: 4, w: 2.4 });
+      HACH(corpo, "M-74 0H-18V12H-74Z");
+      P(corpo, "M-18 -16H-2V16H-18Z", { fill: PRETO, w: 2.4 });
+      const lente = R(corpo, -3, -14, 5, 28, { fill: "#3a3326", stroke: null });
+      const bot = R(corpo, -54, -18, 10, 6, { fill: ACENTO, w: 1.2 });
+      tl.fromTo(bot, { y: 0 }, { y: 3, duration: 0.12, yoyo: true, repeat: 1, immediateRender: false }, t + 0.35);
+      tl.fromTo(raio, { opacity: 0 }, { opacity: 0.55, duration: 0.08, immediateRender: false }, t + 0.45);
+      tl.set(lente, { attr: { fill: LUZ } }, t + 0.45);
+      tl.to(raio, { opacity: 0.35, duration: 0.07, yoyo: true, repeat: 3 }, t + 0.6);
+      tl.fromTo(raio, { opacity: 0.45 }, { opacity: 0.62, duration: 0.7, yoyo: true, repeat: rep(T, 0.7, 1.0), ease: "sine.inOut", immediateRender: false }, t + 1.0);
+      KIT.cue(t + 0.4, "tique", -10);
+    },
+    pegadas(g, T) {
+      const { tl, t } = T;
+      P(g, "M-76 62Q0 40 76 62", { w: 1.2, op: 0.4 });
+      const pe = (x, y, esq, tipo) => {                                    // 0 bota, 1 meia, 2 descalço
+        const p = G(g, `translate(${x} ${y}) rotate(${esq ? 24 : 34})`);
+        if (tipo === 0) P(p, "M-6 -12Q-7 -20 0 -21Q7 -20 6 -12L5 8Q4 14 0 14Q-4 14 -5 8Z", { fill: "#2a251c", w: 1.6 });
+        else P(p, "M-6 -10Q-6 -17 0 -17Q6 -17 6 -10L5 9Q4 14 0 14Q-4 14 -5 9Z", { fill: tipo === 1 ? "#52432f" : "#2a251c", w: 1.4 });
+        if (tipo === 2) [[-5, -22], [-2, -24], [1, -24], [4, -23], [6, -20]].forEach(([a, b2]) => C(p, a, b2, 1.6, { fill: TINTA, stroke: null }));
+        oc(p);
+        return p;
+      };
+      const ps = [];
+      for (let i = 0; i < 8; i++) ps.push(pe(-58 + i * 16, -54 + i * 15 + (i % 2 ? 7 : -7), i % 2 === 0, [2, 1, 0, 1, 2, 2, 1, 0][i]));
+      const ciclo = 2.6;
+      ps.forEach((p, i) => {
+        tl.fromTo(p, { opacity: 0 }, { keyframes: { opacity: [0, 1, 1, 0.15], easeEach: "none" }, duration: ciclo, repeat: rep(T, ciclo, i * 0.18), immediateRender: false }, t + i * 0.18);
+      });
+      KIT.cue(t + 0.2, "tique", -16);
+    },
+    arvore(g, T) {
+      const { tl, t } = T;
+      P(g, "M-76 62H76", { w: 1.6, op: 0.6 });
+      const a = G(g, "translate(0 62)");
+      desenhaPinheiro(a, 1.25);
+      ori(a, 0, 0);
+      tl.fromTo(a, { rotation: -2.5 }, { rotation: 2.5, duration: 1.1, yoyo: true, repeat: rep(T, 1.1), ease: "sine.inOut", immediateRender: false }, t);
+      nevar(tl, g, t, t + T.d, { y0: -80, y1: 62, n: 9, deriva: -14, sem: 2 });
+    },
+    fogueira(g, T) {
+      const { tl, t } = T;
+      const halo = C(g, 0, 10, 70, { fill: "url(#k-halo)", stroke: null });
+      halo.setAttribute("opacity", 0.3);
+      P(g, "M-46 52L40 30M-40 30L46 52", { w: 9 });
+      P(g, "M-46 52L40 30M-40 30L46 52", { w: 5, stroke: "#52432f" });
+      const ch = G(g, "translate(0 40)");
+      const { ext, int } = desenhaChama(ch, 1.6);
+      ori(ext, 0, 0);
+      ori(int, 0, 0);
+      tl.fromTo(ext, { skewX: -6, scaleY: 0.9 }, { skewX: 6, scaleY: 1.08, duration: 0.21, yoyo: true, repeat: rep(T, 0.21), ease: "sine.inOut", immediateRender: false }, t);
+      tl.fromTo(int, { scaleY: 0.85 }, { scaleY: 1.12, duration: 0.29, yoyo: true, repeat: rep(T, 0.29), ease: "sine.inOut", immediateRender: false }, t);
+      tl.fromTo(halo, { opacity: 0.22 }, { opacity: 0.5, duration: 0.33, yoyo: true, repeat: rep(T, 0.33), ease: "sine.inOut", immediateRender: false }, t);
+      [-14, 6, 18, -4].forEach((x, i) => {                                 // faíscas subindo
+        const f = C(g, x, -24, 2.2, { fill: LUZ, stroke: null });
+        oc(f);
+        tl.fromTo(f, { y: 0, x: 0, opacity: 1 }, { y: -50, x: (i % 2 ? 1 : -1) * 10, opacity: 0, duration: 1.1, repeat: rep(T, 1.1, i * 0.27), ease: "power1.out", immediateRender: false }, t + i * 0.27);
+      });
+    },
+    radiacao(g, T) {
+      const { tl, t } = T;
+      const anel = C(g, 0, 0, 52, { fill: "none", stroke: ACENTO, w: 2 });
+      tl.fromTo(anel, { attr: { r: 50 }, opacity: 0.8 }, { attr: { r: 76 }, opacity: 0, duration: 1.0, repeat: rep(T, 1.0, 0.3), ease: "power2.out", immediateRender: false }, t + 0.3);
+      C(g, 0, 0, 52, { fill: PRETO, stroke: TINTA, w: 3 });
+      const tr = G(g);
+      trefolio(tr);
+      ori(tr, 0, 0);
+      tl.fromTo(tr, { rotation: 0, scale: 0.5, opacity: 0 }, { rotation: 20, scale: 1, opacity: 1, duration: 0.5, ease: "back.out(2)", immediateRender: false }, t);
+      tl.to(tr, { rotation: 20 + 25 * T.d, duration: T.d - 0.5, ease: "none" }, t + 0.5);
+      KIT.cue(t + 0.3, "ping", -14);
+    },
+    termometro(g, T, o) {
+      const { tl, t } = T, id = `kc${++uid}`;
+      R(g, -12, -66, 24, 104, { fill: "#1c1812", rx: 12, w: 2.6 });
+      C(g, 0, 50, 20, { fill: "#1c1812", w: 2.6 });
+      for (let i = 0; i < 8; i++) P(g, `M14 ${-54 + i * 12}H${i % 2 ? 22 : 28}`, { w: 1.6 });
+      const cp = svg("clipPath", { id });
+      cp.appendChild(svg("rect", { x: -6, y: -60, width: 12, height: 110 }));
+      g.appendChild(cp);
+      const col = G(g);
+      col.setAttribute("clip-path", `url(#${id})`);
+      const merc = R(col, -6, -60, 12, 120, { fill: ACENTO, stroke: null });
+      C(g, 0, 50, 14, { fill: ACENTO, stroke: null });
+      tl.fromTo(merc, { y: 0 }, { y: 72, duration: Math.min(1.8, T.d * 0.6), ease: "power2.inOut", immediateRender: false }, t + 0.2);
+      const txt = o.texto || "";
+      if (txt) {
+        const tx = TX(g, -32, 0, String(txt), 26, { cor: CREME, peso: 700, ancora: "end" });
+        oc(tx);
+        vis(tl, tx, t + 0.9, 0.3);
+      }
+      const fl = G(g, "translate(46 -40) scale(0.32)");
+      for (let i = 0; i < 6; i++) P(G(fl, `rotate(${i * 60})`), "M0 0V-40M0 -18L-10 -28M0 -18L10 -28", { w: 6, stroke: CREME });
+      ori(fl, 0, 0);
+      tl.fromTo(fl, { rotation: 0 }, { rotation: 90, duration: T.d, ease: "none", immediateRender: false }, t);
+      KIT.cue(t + 0.2, "whoosh", -16);
+    },
+    camera(g, T) {
+      const { tl, t } = T;
+      const halo = C(g, 30, -46, 60, { fill: "url(#k-halo)", stroke: null });
+      halo.setAttribute("opacity", 0);
+      R(g, -62, -30, 124, 76, { fill: "#2a251c", rx: 6, w: 2.6 });
+      HACH(g, "M20 -30H62V46H20Z");
+      R(g, -44, -44, 34, 14, { fill: PRETO, w: 2 });
+      C(g, 0, 8, 28, { fill: PRETO, w: 3 });
+      C(g, 0, 8, 17, { fill: "#3a3326", w: 2 });
+      C(g, -6, 2, 5, { fill: CREME, stroke: null });
+      const fl = G(g, "translate(30 -46)");
+      R(fl, -10, -8, 20, 14, { fill: PRETO, w: 2 });
+      const bulbo = C(fl, 0, -1, 5, { fill: "#3a3326", w: 1.4 });
+      for (const at of [0.5, Math.max(1.4, T.d - 0.9)]) {
+        tl.fromTo(halo, { opacity: 0 }, { opacity: 0.9, duration: 0.05, immediateRender: false }, t + at);
+        tl.to(halo, { opacity: 0, duration: 0.5 }, t + at + 0.08);
+        tl.set(bulbo, { attr: { fill: LUZ } }, t + at);
+        tl.set(bulbo, { attr: { fill: "#3a3326" } }, t + at + 0.3);
+        KIT.cue(t + at, "impacto", -16);
+      }
+    },
+    telefone(g, T) {
+      const { tl, t } = T;
+      P(g, "M-56 54L-40 4H40L56 54Z", { fill: "#2a251c", w: 2.6 });
+      HACH(g, "M0 4H40L56 54H0Z");
+      C(g, 0, 32, 18, { fill: PRETO, w: 2 });
+      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 5 - 2.2; C(g, Math.cos(a) * 11, 32 + Math.sin(a) * 11, 2.4, { fill: TINTA, stroke: null }); }
+      const fone = G(g);
+      P(fone, "M-58 -8Q-60 -26 -44 -26H44Q60 -26 58 -8L44 -4Q42 -14 30 -14H-30Q-42 -14 -44 -4Z", { fill: PRETO, w: 2.6 });
+      ori(fone, 0, -10);
+      tl.fromTo(fone, { rotation: -5, y: 0 }, { rotation: 5, y: -4, duration: 0.07, yoyo: true, repeat: 9, immediateRender: false }, t + 0.1);
+      tl.fromTo(fone, { rotation: -5, y: 0 }, { rotation: 5, y: -4, duration: 0.07, yoyo: true, repeat: 9, immediateRender: false }, t + 1.3);
+      [0, 1].forEach((i) => [-1, 1].forEach((s) => {
+        const a = P(g, `M${s * (64 + i * 10)} -30Q${s * (72 + i * 10)} -14 ${s * (64 + i * 10)} 2`, { stroke: ACENTO, w: 2.2 });
+        oc(a);
+        for (const at of [0.1, 1.3]) { tl.fromTo(a, { opacity: 0 }, { opacity: 1, duration: 0.12, yoyo: true, repeat: 5, immediateRender: false }, t + at + i * 0.08); }
+      }));
+      KIT.cue(t + 0.1, "tique", -12);
+      KIT.cue(t + 1.3, "tique", -12);
+    },
     nuvem_chuva(g, T, o) {
       const { tl, t } = T;
       const nuv = G(g, "translate(0 -22)");
@@ -794,5 +1007,6 @@
   const W2 = () => (V ? 540 : 960);
 
   window.__icones = ICONES;
-  window.__tinta = { TINTA, PRETO, ACENTO, VERM, LUZ, CREME, A, G, P, C, R, TX, HACH, oc, ori, vis, some, traco, rep, NUM, defs, desenhaNavio, desenhaLua, desenhaTrompete, nota, flutua, brilho, rnd };
+  window.__tinta = { TINTA, PRETO, ACENTO, VERM, LUZ, CREME, A, G, P, C, R, TX, HACH, oc, ori, vis, some, traco, rep, NUM, defs, desenhaNavio, desenhaLua, desenhaTrompete, nota, flutua, brilho, rnd,
+    nevar, desenhaBarraca, desenhaPinheiro, desenhaChama, trefolio };
 })();

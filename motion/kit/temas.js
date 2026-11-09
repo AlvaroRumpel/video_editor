@@ -19,6 +19,7 @@
                 : { esq: [60, 190, 860, 645], dir: [1000, 190, 860, 645], centro: [380, 150, 1160, 870], cheio: [0, 0, 1920, 1080] };
 
   const { rnd } = K;
+  const NUM_ = (s, padrao) => { const n = parseInt(String(s == null ? "" : s).replace(/\D/g, ""), 10); return Number.isFinite(n) && n > 0 ? n : padrao; };
   const LOOP = (ciclo) => Math.ceil(27 / ciclo);               // repetições de um laço que cobrem os 25 s máximos de um tema
   const estrelas = (S, g, pts) => pts.forEach(([x, y, r], i) => {   // céu: estrelas de 4 pontas que cintilam em ritmos diferentes
     const e = K.brilho(g, x, y, r, { fill: i % 3 ? TINTA : LUZ });
@@ -565,6 +566,206 @@
         K.flutua({ tl, t: S.t0, d: 27 }, g, x, S.at(1.2 + at), { y0: 400, y1: 90, ciclo: 5.4, sway: 16, tipo, cor, esc: 1.5 });
       });
       S.navio = () => S.pos(400, 300);
+    },
+
+    // ---------- neve e montanha (spec 2026-11-09): sem corpos, sem rostos; pessoas só como pegadas e luz de lanterna
+    encosta_noite(S) {
+      const { tl, g, b } = S, vazia = b.var === "vazia";
+      estrelas(S, g, [[40, 40, 4], [150, 70, 5], [260, 30, 4], [380, 80, 5], [470, 40, 4], [560, 110, 4], [760, 60, 5], [320, 140, 4], [90, 160, 4]]);
+      luaGrande(S, g, 670, 96, 0.62);
+      P(g, "M0 300L90 236L170 282L262 204L360 268L452 214L540 262L640 196L740 250L800 232V600H0Z", { fill: "#14110d", stroke: null });
+      P(g, "M0 300L90 236L170 282L262 204L360 268L452 214L540 262L640 196L740 250L800 232", { w: 1.4 });
+      P(g, "M70 250L90 236L110 248M240 218L262 204L284 220M430 226L452 214L474 228M618 210L640 196L664 212", { stroke: CREME, w: 2.4, op: 0.7 });
+      const enc = "M0 330Q200 338 380 418Q560 498 800 556V600H0Z";
+      P(g, enc, { fill: "#1c1812", stroke: null });
+      P(g, "M0 330Q200 338 380 418Q560 498 800 556", { stroke: CREME, w: 3 });
+      HACH(g, "M380 418Q560 498 800 556V600H380Z");
+      [[560, 506, 0.42], [610, 522, 0.5], [660, 532, 0.38], [700, 546, 0.55], [750, 552, 0.44], [520, 494, 0.34]].forEach(([x, y, h]) => {
+        K.desenhaPinheiro(G(g, `translate(${x} ${y})`), h);
+      });
+      const bar = G(g, "translate(176 338) scale(0.62)");
+      const { luz, aba } = K.desenhaBarraca(bar);
+      ori(aba, 0, -40);
+      oc(bar);
+      vis(tl, bar, S.at(0.5), 0.5);
+      if (vazia) {
+        tl.fromTo(aba, { rotation: -6 }, { rotation: 22, duration: 0.3, yoyo: true, repeat: LOOP(0.3), ease: "sine.inOut", immediateRender: false }, S.at(0.6));
+        const rasgo = P(bar, "M-22 -44L-30 -6", { stroke: ACENTO, w: 3.4 });
+        traco(tl, rasgo, S.at(1.0), 0.5);
+        const trilha = svg("path", { d: "M200 344Q400 404 560 494" });
+        g.appendChild(trilha);
+        const L = trilha.getTotalLength();
+        for (let i = 0; i < 16; i++) {
+          const q = trilha.getPointAtLength((i / 15) * L), lado = i % 2 ? 5 : -5;
+          const p = g.appendChild(svg("ellipse", { cx: q.x, cy: q.y + lado, rx: 4.4, ry: 2.6, fill: "#0b0a08", stroke: CREME, "stroke-width": 1.2 }));
+          oc(p);
+          vis(tl, p, S.at(1.6 + i * 0.32), 0.2);
+        }
+        KIT.cue(S.at(1.0), "whoosh", -12);
+      } else {
+        tl.fromTo(luz, { opacity: 0.25 }, { opacity: 0.7, duration: 0.9, yoyo: true, repeat: LOOP(0.9), ease: "sine.inOut", immediateRender: false }, S.at(0.8));
+      }
+      [[120, 0], [260, 0.7], [420, 1.4], [200, 2.1], [340, 2.8]].forEach(([y, at], i) => {   // rajadas de vento
+        const p = P(g, `M${800} ${y}Q${600} ${y - 14} ${400} ${y}T0 ${y}`, { stroke: TINTA, w: 1.6, op: 0.55 });
+        const Lp = p.getTotalLength();
+        p.setAttribute("stroke-dasharray", `${Lp * 0.18} ${Lp}`);
+        tl.fromTo(p, { attr: { "stroke-dashoffset": 0 } }, { attr: { "stroke-dashoffset": -Lp * 1.18 }, duration: 2.2, repeat: LOOP(2.2), ease: "none", immediateRender: false }, S.at(0.4 + at));
+        void i;
+      });
+      K.nevar(tl, g, S.at(0.2), S.at(27), { x0: 40, x1: 820, y0: 0, y1: 560, n: 34, r: 2.6, ciclo: 4.5, deriva: -120, sem: 3 });
+      S.navio = () => S.pos(176, 300);
+    },
+
+    trilha_busca(S) {
+      const { tl, g, b } = S, nomes = b.rotulos || [];
+      K.nevar(tl, g, S.at(0.2), S.at(27), { x0: 20, x1: 800, y0: 0, y1: 560, n: 26, r: 2.2, ciclo: 5, deriva: -40, sem: 5 });
+      const chao = "M0 132Q130 142 250 206Q420 298 560 418Q620 448 652 452Q676 506 712 504Q732 470 760 456H800V600H0Z";
+      P(g, chao, { fill: "#1c1812", stroke: null });
+      P(g, chao.replace("H800V600H0Z", "H800"), { stroke: CREME, w: 3 });
+      HACH(g, "M560 418Q620 448 652 452Q676 506 712 504Q732 470 760 456H800V600H560Z");
+      [[500, 384, 0.5], [536, 408, 0.42], [620, 446, 0.5], [752, 458, 0.46], [784, 456, 0.38], [470, 360, 0.36]].forEach(([x, y, h]) => K.desenhaPinheiro(G(g, `translate(${x} ${y})`), h));
+      K.desenhaPinheiro(G(g, "translate(590 432)"), 0.95, { fill: "#2a251c" });   // o cedro
+      const bar = G(g, "translate(116 142) scale(0.5)");
+      K.desenhaBarraca(bar);
+      const trilha = P(g, "M132 150Q330 236 470 330Q540 380 584 428Q640 460 686 492", { stroke: ACENTO, w: 3.4 });
+      trilha.setAttribute("stroke-dasharray", "2 9");
+      const L = trilha.getTotalLength(), fimCedro = 0.8;
+      const ini = S.at(0.8), dur = 4.0;
+      const busca = G(g);
+      C(busca, 0, 0, 26, { fill: "url(#k-halo)", stroke: null }).setAttribute("opacity", 0.8);
+      C(busca, 0, 0, 5, { fill: LUZ, stroke: ACENTO, w: 1.6 });
+      oc(busca);
+      vis(tl, busca, ini, 0.3);
+      KIT.pintor((t) => {
+        if (t < S.t0 - 0.1 || t > S.t1 + 0.1) return;
+        const p = clamp((t - ini) / dur, 0, 1), q = trilha.getPointAtLength(easeIO(p) * L);
+        busca.setAttribute("transform", `translate(${q.x.toFixed(1)} ${q.y.toFixed(1)})`);
+        trilha.setAttribute("opacity", (0.25 + 0.75 * Math.min(1, p * 1.2)).toFixed(2));
+      });
+      const marca = (x, y, txt, at, dy) => {
+        const m = G(g, `translate(${x} ${y})`);
+        const anel = C(m, 0, 0, 10, { fill: "none", stroke: ACENTO, w: 2.6 });
+        tl.fromTo(anel, { attr: { r: 10 }, opacity: 0.9 }, { attr: { r: 30 }, opacity: 0, duration: 1.2, repeat: LOOP(1.2), ease: "power2.out", immediateRender: false }, at);
+        const pt = C(m, 0, 0, 6, { fill: ACENTO, stroke: CREME, w: 1.6 });
+        oc(pt);
+        vis(tl, pt, at, 0.2);
+        if (txt) {
+          const tx = TX(m, 0, dy, String(txt).toUpperCase(), 22, { cor: CREME, peso: 700, sp: 1.5 });
+          oc(tx);
+          vis(tl, tx, at + 0.1, 0.3);
+        }
+        KIT.cue(at, "tique", -12);
+      };
+      marca(132, 150, nomes[0], S.at(0.6), -44);
+      marca(590, 430, nomes[1], ini + dur * fimCedro, -150);
+      marca(686, 492, nomes[2], ini + dur + 0.2, 44);
+      S.navio = () => S.pos(400, 260);
+    },
+
+    placa_neve(S) {
+      const { tl, g, b } = S, corte = b.var === "corte", r = b.rotulos || [];
+      const yg = (x) => 560 - 0.473 * (x - 20), H = 44, s = (x) => yg(x) - H, wl = (x) => yg(x) - 8;
+      const f1 = (n) => n.toFixed(1);
+      K.nevar(tl, g, S.at(0.2), S.at(27), { x0: 40, x1: 820, y0: 0, y1: 540, n: 22, r: 2.2, ciclo: 4, deriva: -90, sem: 6 });
+      P(g, `M20 ${f1(yg(20))}L780 ${f1(yg(780))}V600H20Z`, { fill: "#1c1812", stroke: null });
+      P(g, `M20 ${f1(yg(20))}L780 ${f1(yg(780))}`, { w: 3 });
+      HACH(g, `M20 ${f1(yg(20))}L780 ${f1(yg(780))}V600H20Z`);
+      P(g, `M560 ${f1(s(560) - 2)}Q640 ${f1(s(640) - 34)} 780 ${f1(s(780) - 30)}`, { stroke: TINTA, w: 1.6, op: 0.5 });   // o ressalto acima
+      const camada = P(g, `M330 ${f1(wl(330))}L770 ${f1(wl(770))}`, { stroke: ACENTO, w: 2, op: 0.7 });
+      camada.setAttribute("stroke-dasharray", "8 7");
+      const neveInteira = P(g, `M20 ${f1(s(20))}L780 ${f1(s(780))}L780 ${f1(yg(780))}L20 ${f1(yg(20))}Z`, { fill: "#cfc4a8", stroke: CREME, w: 2.4 });
+      neveInteira.setAttribute("fill-opacity", 0.16);
+      const A = `M20 ${f1(s(20))}L240 ${f1(s(240))}L240 420L310 420L310 ${f1(wl(310))}L430 ${f1(wl(430))}L430 ${f1(s(430))}L780 ${f1(s(780))}L780 ${f1(yg(780))}L20 ${f1(yg(20))}Z`;
+      const corpo = P(g, A, { fill: "#cfc4a8", stroke: CREME, w: 2.4 });
+      corpo.setAttribute("fill-opacity", 0.16);
+      const placa = G(g);
+      const pl = P(placa, `M310 ${f1(s(310))}L430 ${f1(s(430))}L430 ${f1(wl(430))}L310 ${f1(wl(310))}Z`, { fill: "#cfc4a8", stroke: CREME, w: 1.4, op: 0.8 });
+      pl.setAttribute("fill-opacity", 0.22);
+      const barW = G(g), bar = G(barW, "translate(275 420) scale(0.5)");
+      const { luz } = K.desenhaBarraca(bar);
+      luz.setAttribute("opacity", 0.35);
+      if (corte) {                                                       // o grupo cava o corte e monta a barraca
+        oc(corpo); oc(placa); oc(barW);
+        tl.to(neveInteira, { opacity: 0, duration: 0.6 }, S.at(1.0));
+        vis(tl, corpo, S.at(1.0), 0.6);
+        vis(tl, placa, S.at(1.0), 0.6);
+        tl.fromTo(barW, { opacity: 0, y: -14 }, { opacity: 1, y: 0, duration: 0.5, ease: "back.out(2)", immediateRender: false }, S.at(1.9));
+        KIT.cue(S.at(1.0), "whoosh", -14);
+      } else neveInteira.setAttribute("opacity", 0);
+      if (r[0]) {                                                         // ângulo da camada fraca
+        const ang = G(g);
+        P(ang, `M600 ${f1(yg(600))}H700M690 ${f1(yg(600))}A90 90 0 0 0 683 ${f1(yg(600) - 39)}`, { stroke: ACENTO, w: 2.4 });
+        TX(ang, 720, yg(600) - 14, String(r[0]), 30, { cor: CREME, peso: 700, ancora: "start" });
+        oc(ang);
+        vis(tl, ang, S.at(corte ? 2.8 : 0.6), 0.4);
+      }
+      if (corte) { S.navio = () => S.pos(275, 380); return; }
+      // vento catabático: desce a encosta trazendo neve; cunhas de neve depositada acima do corte
+      [[0, 0], [16, 0.6], [32, 1.2], [-14, 1.8]].forEach(([dy, at]) => {
+        const p = P(g, `M800 ${f1(s(780) - 40 + dy)}L320 ${f1(s(320) - 30 + dy)}`, { stroke: TINTA, w: 1.8, op: 0.6 });
+        const Lp = p.getTotalLength();
+        p.setAttribute("stroke-dasharray", `${f1(Lp * 0.16)} ${f1(Lp)}`);
+        tl.fromTo(p, { attr: { "stroke-dashoffset": 0 } }, { attr: { "stroke-dashoffset": -Lp * 1.16 }, duration: 1.6, repeat: LOOP(1.6), ease: "none", immediateRender: false }, S.at(0.3 + at));
+      });
+      const queda = Math.max(S.at(7), S.t1 - 4.5);
+      const cunhas = [1, 2, 3, 4].map((k) => {
+        const c = P(placa, `M310 ${f1(s(310))}L310 ${f1(s(310) - 8 * k)}L${560} ${f1(s(560))}Z`, { fill: CREME, stroke: CREME, w: 1.2 });
+        c.setAttribute("fill-opacity", 0.12 + 0.04 * k);
+        oc(c);
+        vis(tl, c, S.at(1) + ((queda - 1.5 - S.at(1)) * (k - 1)) / 3, 0.6);
+        return c;
+      });
+      void cunhas;
+      const horas = NUM_(r[1], 13), rel = TX(g, 70, 90, "0 h", 48, { cor: CREME, peso: 700, ancora: "start" });
+      KIT.pintor((t) => {
+        if (t < S.t0 - 0.1 || t > S.t1 + 0.1) return;
+        const p = clamp((t - S.at(1)) / Math.max(0.5, queda - S.at(1)), 0, 1);
+        rel.textContent = `${Math.round(p * horas)} h`;
+      });
+      const racha = P(g, `M310 ${f1(wl(310))}L430 ${f1(wl(430))}L430 ${f1(s(430))}`, { stroke: "#C0392B", w: 3.2 });
+      traco(tl, racha, queda - 0.7, 0.5, "power1.in");
+      ori(placa, 370, 360);
+      tl.to(placa, { x: -70, y: 30, rotation: -4, duration: 0.45, ease: "power3.in" }, queda);
+      tl.to(racha, { opacity: 0, duration: 0.3 }, queda + 0.5);
+      ori(bar, 0, 0);
+      tl.to(bar, { scaleY: 0.32 * 0.5, duration: 0.18, ease: "power2.in" }, queda + 0.32);
+      tl.to(luz, { opacity: 0, duration: 0.1 }, queda + 0.35);
+      KIT.cue(queda + 0.35, "impacto", -8);
+      S.navio = () => S.pos(275, 380);
+    },
+
+    bolas_fogo(S) {
+      const { tl, g } = S;
+      estrelas(S, g, [[40, 40, 4], [130, 90, 4], [230, 30, 5], [330, 120, 4], [440, 50, 4], [520, 140, 5], [620, 40, 4], [720, 110, 5], [770, 30, 4], [280, 200, 4], [600, 220, 4]]);
+      P(g, "M0 470L80 418L150 452L240 376L330 440L420 398L520 452L600 388L700 440L800 408V600H0Z", { fill: "#14110d", stroke: null });
+      P(g, "M0 470L80 418L150 452L240 376L330 440L420 398L520 452L600 388L700 440L800 408", { w: 2 });
+      P(g, "M220 394L240 376L262 392M580 404L600 388L622 402M400 412L420 398L440 410", { stroke: CREME, w: 2.4, op: 0.7 });
+      HACH(g, "M420 398L520 452L600 388L700 440L800 408V600H420Z");
+      const esfera = (x, y, r, at, dx, dy, dur) => {
+        const e = G(G(g, `translate(${x} ${y})`)), d = G(e);
+        C(d, 0, 0, r * 3.2, { fill: "url(#k-halo)", stroke: null }).setAttribute("opacity", 0.8);
+        C(d, 0, 0, r, { fill: LUZ, stroke: ACENTO, w: 2 });
+        C(d, -r * 0.3, -r * 0.3, r * 0.35, { fill: CREME, stroke: null });
+        oc(d);
+        tl.fromTo(d, { opacity: 0, scale: 0.4 }, { opacity: 1, scale: 1, duration: 1.0, ease: "power2.out", immediateRender: false }, at);
+        ori(d, 0, 0);
+        tl.to(d, { scale: 1.15, duration: 0.7, yoyo: true, repeat: LOOP(0.7), ease: "sine.inOut" }, at + 1.0);
+        tl.fromTo(e, { x: 0, y: 0 }, { x: dx, y: dy, duration: dur, ease: "sine.inOut", immediateRender: false }, at);
+        KIT.cue(at, "ping", -16);
+      };
+      esfera(180, 220, 14, S.at(0.6), 90, -40, 22);
+      esfera(470, 160, 11, S.at(1.6), -60, 30, 20);
+      esfera(640, 260, 9, S.at(2.6), 50, -60, 18);
+      const cometa = G(g);                                                // o objeto em chamas: largo na frente, cauda, faíscas
+      P(cometa, "M0 0Q-6 -14 -24 -10L-150 -2Q-160 0 -150 2L-24 10Q-6 14 0 0Z", { fill: LUZ, stroke: ACENTO, w: 1.6 });
+      C(cometa, -4, 0, 10, { fill: CREME, stroke: ACENTO, w: 1.6 });
+      [-60, -90, -120].forEach((x, i) => C(cometa, x, (i - 1) * 9, 2.4, { fill: LUZ, stroke: null }));
+      oc(cometa);
+      const ciclo = 8;
+      tl.fromTo(cometa, { x: -40, y: 120, rotation: 8, opacity: 0 }, { keyframes: { x: [-40, 300, 640, 900], y: [120, 150, 190, 230], opacity: [0, 1, 1, 0] },
+        duration: 3.4, repeat: Math.ceil(27 / ciclo), repeatDelay: ciclo - 3.4, ease: "none", immediateRender: false }, S.at(3.0));
+      KIT.cue(S.at(3.0), "whoosh", -12);
+      S.navio = () => S.pos(400, 200);
     },
 
     // mapa: desenha direto no palco (ctx.g) para as linhas grudarem nos pontos do mapa com a câmera lenta

@@ -1114,8 +1114,8 @@ def test_validar_tema_e_detalhe_ok(tmp_path):
     assert _erros(tmp_path, _ep_tema()) == []
 
 
-def test_icones_do_python_sao_os_32_do_spec():
-    assert len(narrado.ICONES) == 32 and len(set(narrado.ICONES)) == 32
+def test_icones_do_python_sao_os_42_do_spec():
+    assert len(narrado.ICONES) == 42 and len(set(narrado.ICONES)) == 42
     for nome in ("nuvem_chuva", "relampago", "ondas", "vento", "caveira", "carimbo", "calendario", "regua", "lupa", "balanca",
                  "martelo", "telegrama", "bandeira", "bussola", "ampulheta", "interrogacao", "moeda", "barril", "mala",
                  "jornal", "relogio",
@@ -1342,3 +1342,17 @@ def test_render_tema_confere_duracao_e_usa_ritmo_de_4_s(tmp_path, root, mp3, mon
     (p / "pt" / "palavras.json").write_text(json.dumps(pal), encoding="utf-8")
     with pytest.raises(ValueError, match="ritmo: c01: 6.5–14.0 s sem beat"):
         narrado.render(p, "pt", trilha=None)                          # final: recusa trecho > 4 s
+
+
+def test_temas_de_neve_validam_rotulos_e_variantes(tmp_path):
+    ep = _ep_tema()
+    beats = ep["cenas"][0]["beats"]
+    t = next(b for b in beats if b["faz"] == "tema")
+    for modelo, extra in (("encosta_noite", {"var": "vazia"}), ("trilha_busca", {"rotulos": ["barraca", "cedro", "ravina"]}),
+                          ("placa_neve", {"var": "corte", "rotulos": ["28°"]}), ("bolas_fogo", {})):
+        for k in ("var", "rotulos", "marcos", "trajetos", "marcador", "valor"):
+            t.pop(k, None)
+        t.update({"modelo": modelo, **extra})
+        assert _erros(tmp_path, ep) == [], modelo
+    t.update({"modelo": "placa_neve", "var": "avalanche"})
+    assert any("var" in e or "variante" in e for e in _erros(tmp_path, ep))
