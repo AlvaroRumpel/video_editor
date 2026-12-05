@@ -88,6 +88,9 @@
     painel.id = "f-painel";
     root.insertBefore(painel, root.firstChild);
     const [fw, fh] = f.fonte;
+    // início da sequência de cenas seguidas com painel: a deriva conta dali (sem salto entre A→A, E→A...)
+    const run = cenas.map((c) => c.ini);
+    for (let k = 1; k < cenas.length; k++) if (geo(k).painel && geo(k - 1).painel) run[k] = run[k - 1];
     KIT.pintor((t) => {
       const [i, j, p] = fase(t), c = caixa(t), q = mix(cenas[i].camera_px, cenas[j].camera_px, p);
       px(cam, c);
@@ -103,14 +106,13 @@
         if (!ant && k > 0) { const e = easeOut(prog(t, cenas[k].ini, PAINEL)); o = e; y = 24 * (1 - e); }
         if (!prox) { const e = prog(t, cenas[k].fim - PAINEL, PAINEL); o *= 1 - e; y += 24 * e; }
         // painel parado > 2 s: deriva lenta 1 → 1,03 (no painel, não no texto: escala no texto quebra a checagem de largura)
-        // ponytail: duas cenas seguidas com o mesmo layout voltam a 1 num salto; misturar dv no morph se incomodar
-        const dv = 1 + 0.03 * easeIO(prog(t, cenas[k].ini + 2, 4));
+        const dv = 1 + 0.03 * easeIO(prog(t, run[k] + 2, 4));
         Object.assign(painel.style, { opacity: o, transform: `translateY(${y}px) scale(${dv})` });
       } else painel.style.opacity = 0;
     });
     // máscara do C: mesmo enquadre da câmera da cena, acima da palavra gigante
     cenas.forEach((c, i) => {
-      if (!c.mascara) return;
+      if (!c.mascara || c.layout !== "C") return;   // fora do C o recorte vazaria da caixa da câmera
       const m = document.getElementById(`f-m-${c.id}`), cb = geo(i).camera, q = c.camera_px;
       Object.assign(m.style, { position: "absolute", zIndex: 4, maxWidth: "none", left: `${cb.x + q.x}px`, top: `${cb.y + q.y}px`,
                                width: `${fw * q.escala}px`, height: `${fh * q.escala}px` });
@@ -140,20 +142,35 @@
     return { x: L, y: T, w: R - L, h: B - T };
   }
 
+  // grupo cabe na zona: fonte desce de 0,45·h até o piso (0,2·h); no piso, palavra que ainda estoura quebra
+  // no meio. Mede com a fonte do kit já carregada (antes disso a métrica é de fallback: refaz no próximo quadro)
+  function caber(div, ws, L) {
+    const cabe = () => div.scrollWidth <= div.clientWidth + 1 && div.scrollHeight <= div.clientHeight + 1;
+    for (const w of ws) w.s.style.transform = "none";   // o pop (scale) não entra na medida
+    let fs = Math.round(L.h * 0.45);
+    const piso = Math.round(L.h * 0.2);
+    div.style.fontSize = `${fs}px`;
+    for (const w of ws) { w.s.style.wordBreak = ""; w.s.style.maxWidth = ""; }
+    while (!cabe() && fs > piso) div.style.fontSize = `${(fs = Math.max(piso, fs - 3))}px`;
+    if (!cabe()) for (const w of ws) Object.assign(w.s.style, { wordBreak: "break-all", maxWidth: "100%" });
+    return document.fonts.check(`900 ${fs}px ${getComputedStyle(div).fontFamily}`);
+  }
+
   // ---------- legenda: grupo visível de t0 a t1, palavra entra no seu t, chave em bloco azul com pop
   function legenda(c, cena) {
     const L = G.geo[cena.layout].legenda;   // falado.GEOMETRIA garante a zona dentro da safe area
     for (const g of cena.legendas) {
       const div = texto(el("div", "f-leg"));
       px(div, L);
-      div.style.fontSize = `${Math.round(L.h * 0.45)}px`;
       const ws = g.pal.map((w) => {
         const s = el("span", w.chave ? "f-chave" : null, w.w);
         div.appendChild(s);
         return { s, t: w.t, chave: w.chave };
       });
       c.layer.appendChild(div);
+      let medido = false;
       KIT.pintor((t) => {
+        if (!medido) medido = caber(div, ws, L);
         div.style.opacity = t >= g.t0 && t < g.t1 ? 1 : 0;
         for (const w of ws) {
           const p = prog(t, w.t, 0.12);

@@ -10,19 +10,21 @@ def _cx(x, y, w, h, raio=0):
     return {**c, "raio": raio} if raio else c
 
 
-def _geo(cam, painel, leg, rosto=(0.5, 0.38)):
-    return {"camera": cam, "painel": painel, "legenda": _cx(*leg), "rosto": list(rosto)}
+def _geo(cam, painel, leg, rosto=(0.5, 0.38), zoom=1.0):
+    return {"camera": cam, "painel": painel, "legenda": _cx(*leg), "rosto": list(rosto), "zoom": zoom}
 
 
 def _aspecto(base, bolha, leg_base, leg_b, leg_cheia, tela_cheia, rosto, painel_base):
     g = {}
     for l in "AEF":
         g[l] = _geo(_cx(*base), _cx(*painel_base), leg_base, rosto)
-    g["B"] = _geo(_cx(*bolha[:4], bolha[4]), _cx(*tela_cheia), leg_b, (0.5, 0.45))
+    g["B"] = _geo(_cx(*bolha[:4], bolha[4]), _cx(*tela_cheia), leg_b, (0.5, 0.45), ZOOM_B)
     for l in "CD":
         g[l] = _geo(_cx(*tela_cheia), None, leg_cheia, rosto)
     return g
 
+
+ZOOM_B = 2.2   # bolha = recorte do rosto, não o quadro inteiro (spec: "recorte quadrado do rosto")
 
 GEOMETRIA = {
     "9:16": _aspecto((0, 920, 1080, 1000), (680, 1290, 340, 340, 170), (80, 1460, 920, 180),
@@ -34,10 +36,10 @@ GEOMETRIA = {
 }
 
 
-def cobrir(caixa, fonte, rosto_px, ancora):
-    """Cover da fonte na caixa, rosto na âncora, sem expor fora da fonte (x,y relativos à caixa)."""
+def cobrir(caixa, fonte, rosto_px, ancora, zoom=1.0):
+    """Cover da fonte na caixa (x zoom), rosto na âncora, sem expor fora da fonte (x,y relativos à caixa)."""
     fw, fh = fonte
-    e = max(caixa["w"] / fw, caixa["h"] / fh)
+    e = max(caixa["w"] / fw, caixa["h"] / fh) * zoom
     x = ancora[0] * caixa["w"] - rosto_px[0] * e
     y = ancora[1] * caixa["h"] - rosto_px[1] * e
     x = min(0.0, max(caixa["w"] - fw * e, x))
@@ -46,8 +48,11 @@ def cobrir(caixa, fonte, rosto_px, ancora):
 
 
 def escala_max(aspecto, layout, fonte):
-    c = GEOMETRIA[aspecto][layout]["camera"]
-    return max(c["w"] / fonte[0], c["h"] / fonte[1])
+    """Ampliação da fonte no layout. O zoom conta: é ampliação real dos pixels da câmera (a bolha B com
+    zoom 2,2 fica < 1x em 1080p e ~1x em 720p, então o bloqueio de 720p continua só para C/D)."""
+    g = GEOMETRIA[aspecto][layout]
+    c = g["camera"]
+    return max(c["w"] / fonte[0], c["h"] / fonte[1]) * g["zoom"]
 
 
 def norm(palavra):
@@ -78,6 +83,7 @@ def legendas(palavras, ini, fim, destaques, max_pal=3, pausa=0.35):
 FAZ = {"titulo": "ABEF", "numero": "ABEF", "barras": "AB", "fluxo": "AB", "lista": "AB", "chip": "D",
        "palavra": "C", "imagem": "E", "video": "F"}
 LIMITE_LAYOUT = {"9:16": 6.0, "16:9": 12.0}
+EXT = {"imagem": (".png", ".jpg", ".jpeg"), "video": (".mp4", ".webm")}   # o que o Chromium do render abre
 TOL = 0.01
 
 
@@ -157,6 +163,8 @@ def validar_cena(c, proj, e, dur_beat=0.8):
         if faz in ("imagem", "video"):
             if not motion._rel_ok(b.get("arquivo")) or motion._dentro(proj, b["arquivo"]) is None:
                 e(f"beat {n}: arquivo relativo existente no projeto")
+            elif not b["arquivo"].lower().endswith(EXT[faz]):
+                e(f"beat {n} ({faz}): arquivo precisa ser {'/'.join(EXT[faz])} (não {b['arquivo']!r})")
         if faz == "imagem" and not motion._str(b.get("credito")):
             e(f"beat {n}: imagem sem credito")
         for m in _campos(b):
@@ -209,13 +217,15 @@ def _campos(b):
 def avisos(dados):
     asp = dados.get("aspecto", "9:16")
     lim = LIMITE_LAYOUT.get(asp, 6.0)
-    return [f"{c['id']}: layout {c.get('layout')} dura {c['fim'] - c['ini']:.1f}s (> {lim:g}s em {asp})"
-            for c in dados.get("cenas", []) if c["fim"] - c["ini"] > lim]
+    out = [f"{c['id']}: layout {c.get('layout')} dura {c['fim'] - c['ini']:.1f}s (> {lim:g}s em {asp})"
+           for c in dados.get("cenas", []) if c["fim"] - c["ini"] > lim]
+    return out + [f"{c['id']}: mascara ignorada no layout {c.get('layout')} (só vale em C)"
+                  for c in dados.get("cenas", []) if c.get("mascara") and c.get("layout") != "C"]
 
 
 def mascara(proj, cena, _remove=None, camera="corte.mp4"):
     """Recorta a pessoa (rembg) de camera[ini..fim] a 30 fps -> webm VP9 com alfa. Devolve o caminho relativo."""
-    import subprocess, tempfile
+    import json, subprocess, tempfile
     from pathlib import Path
     from PIL import Image
     proj = Path(proj)
@@ -225,6 +235,7 @@ def mascara(proj, cena, _remove=None, camera="corte.mp4"):
         _remove = lambda img: remove(img, session=sessao)
     rel = f"falado/mascaras/{cena['id']}.webm"
     dest = proj / rel
+    dest.with_suffix(".json").unlink(missing_ok=True)      # sem sidecar = vencida, até o webm novo ficar pronto
     dest.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(cena["ini"]), "-t", str(cena["fim"] - cena["ini"]),
@@ -233,11 +244,18 @@ def mascara(proj, cena, _remove=None, camera="corte.mp4"):
             _remove(Image.open(f).convert("RGB")).save(f)
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-framerate", "30", "-i", str(Path(tmp) / "%05d.png"),
                         "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", "-auto-alt-ref", "0", str(dest)], check=True)
+    dest.with_suffix(".json").write_text(json.dumps(_origem(cena, camera)), encoding="utf-8")
     return rel
 
 
+def _origem(cena, camera):
+    """De onde a máscara saiu: muda ini/fim ou a câmera = máscara vencida."""
+    return {"ini": cena["ini"], "fim": cena["fim"], "camera": camera}
+
+
 def mascaras(proj, _remove=None):
-    """Gera a mascara de toda cena C sem mascara atual (mais nova que a camera); grava o caminho no cenas.json."""
+    """Gera a mascara de toda cena C sem mascara atual (mais nova que a camera e do mesmo ini/fim/camera);
+    grava o caminho no cenas.json."""
     import json
     from pathlib import Path
     import pipeline
@@ -247,9 +265,16 @@ def mascaras(proj, _remove=None):
     cam = dados["camera"]["arquivo"]
     mt = (proj / cam).stat().st_mtime
     feitas = {}
-    for c in dados["cenas"]:
+    def atual(c):
         m = proj / c["mascara"] if c.get("mascara") else None
-        if c.get("layout") == "C" and not (m and m.exists() and m.stat().st_mtime >= mt):
+        if not (m and m.exists() and m.stat().st_mtime >= mt):
+            return False
+        try:
+            return json.loads(m.with_suffix(".json").read_text(encoding="utf-8")) == _origem(c, cam)
+        except (OSError, ValueError):
+            return False
+    for c in dados["cenas"]:
+        if c.get("layout") == "C" and not atual(c):
             if _remove is None:                      # uma sessao rembg por execucao
                 from rembg import new_session, remove
                 sessao = new_session("u2net_human_seg")
@@ -303,6 +328,7 @@ def folha(proj, lang=None):
 def render(proj, rascunho=False):
     """HyperFrames (mudo) + áudio da câmera + SFX dos cues + loudnorm -> final[_rascunho].mp4."""
     import json
+    import os
     import subprocess
     import time
     from pathlib import Path
@@ -315,13 +341,16 @@ def render(proj, rascunho=False):
     cam = motion._dentro(proj, (dados.get("camera") or {}).get("arquivo"))
     if cam is None or not cam.is_file():
         raise ValueError("camera.arquivo ausente em cenas.json")
+    out = proj / ("final_rascunho.mp4" if rascunho else "final.mp4")
+    if cam.resolve() == out.resolve():
+        raise ValueError(f"camera.arquivo é a própria saída ({out.name}): use o corte sem legenda (corte.mp4)")
     t0 = time.time()
     r = motion.render(proj, rascunho)
     if not r.get("ok"):
         return r
-    out = proj / ("final_rascunho.mp4" if rascunho else "final.mp4")
     tmp = out.with_name(f".{out.stem}.voz.mp4")
     tmp2 = out.with_name(f".{out.stem}.sfx.mp4")
+    tmp3 = out.with_name(f".{out.stem}.tmp.mp4")    # final pronto só via os.replace: falha não pisa num final bom
     cues = proj / "cues.json"
     try:
         narrado._ff(["-i", r["video"], "-i", str(cam), "-map", "0:v", "-map", "1:a", "-t", f"{r['duracao']:.3f}",
@@ -333,13 +362,19 @@ def render(proj, rascunho=False):
             audio.mix_sfx(tmp, cues, narrado.SFX_DIR, tmp2)
             base = tmp2
         narrado._ff(["-i", str(base), "-map", "0:v", "-map", "0:a", "-c:v", "copy",
-                     "-af", "loudnorm=I=-14:TP=-1:LRA=11", *audio.AAC, "-movflags", "+faststart", str(out)])
+                     "-af", "loudnorm=I=-14:TP=-1:LRA=11", *audio.AAC, "-movflags", "+faststart", str(tmp3)])
+        os.replace(tmp3, out)
     finally:
-        tmp.unlink(missing_ok=True)
-        tmp2.unlink(missing_ok=True)
+        for f in (tmp, tmp2, tmp3):
+            f.unlink(missing_ok=True)
     st = proj / "ui" / "state.json"
     if st.parent.is_dir():          # merge: relê e preserva chaves alheias (ex.: aprovacoes)
-        atual = pipeline.read_json(st, {}) if st.is_file() else {}
+        atual = {}
+        try:
+            if st.is_file():
+                atual = json.loads(st.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            atual = None            # ilegível agora (escrita concorrente): não grava, nunca sobrescreve
         if isinstance(atual, dict):
             atual["render_s_por_s"] = round((time.time() - t0) / r["duracao"], 3)
             pipeline.atomic_write_json(st, atual)

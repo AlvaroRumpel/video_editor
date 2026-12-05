@@ -326,7 +326,9 @@ def resolver(dados: dict, tema: dict, proj: Path, lang: str | None = None) -> di
             c["dur"] = round(c["fim"] - c["ini"], 3)
             c["legendas"] = falado.legendas(pal, c["ini"], c["fim"], c.get("destaques", []))
             g = falado.GEOMETRIA[d["aspecto"]][c["layout"]]
-            c["camera_px"] = falado.cobrir(g["camera"], fonte, d["camera"]["rosto"], g["rosto"])
+            c["camera_px"] = falado.cobrir(g["camera"], fonte, d["camera"]["rosto"], g["rosto"], g["zoom"])
+            if c["layout"] != "C":
+                c.pop("mascara", None)          # máscara só recorta a pessoa em tela cheia (falado.avisos avisa)
         elif t == "endcard":
             for k in ("cta", "tagline", "url"):
                 c.setdefault(k, tema["endcard"][k])
@@ -374,8 +376,8 @@ HTML = """<!doctype html>
 <body>
 <div id="root" data-composition-id="main" data-start="0" data-duration="{dur}" data-width="{w}" data-height="{h}" data-fps="30">
 {cenas}
-<canvas id="k-brilho" class="clip" width="{w}" height="{h}" data-start="0" data-duration="{dur}" data-track-index="900"></canvas>
-<div id="k-fixos" class="clip" data-start="0" data-duration="{dur}" data-track-index="901"><div id="k-grao"></div><div id="k-wm-claro" class="k-wordmark"></div><div id="k-wm-escuro" class="k-wordmark"></div><div id="k-barra"></div></div>
+<canvas id="k-brilho" class="clip" width="{w}" height="{h}" data-start="0" data-duration="{dur}" data-track-index="{tb}"></canvas>
+<div id="k-fixos" class="clip" data-start="0" data-duration="{dur}" data-track-index="{tf}"><div id="k-grao"></div><div id="k-wm-claro" class="k-wordmark"></div><div id="k-wm-escuro" class="k-wordmark"></div><div id="k-barra"></div></div>
 </div>
 <script>window.__KIT_DADOS = {dados};</script>
 <script>KIT.montar();</script>
@@ -433,10 +435,11 @@ def _html(d: dict, tema: dict, customs: dict, tempos: dict | None) -> str:
     por_id = {c["id"]: c for c in (tempos or {}).get("cenas", [])}
     total = (tempos or {}).get("duracao", 1)
     partes = []
+    n = len(d["cenas"])                        # tracks: cenas 0..n-1, câmera n, extras do falado n+1...
     if d.get("modo") == "falado":
         partes.append('<div id="f-cam"><video id="f-cam-v" class="clip" src="midia/camera.mp4" muted playsinline '
-                      f'data-start="0" data-duration="{total:.3f}" data-track-index="50"></video></div>')
-    trk = 100                                  # track único para cada vídeo extra do falado
+                      f'data-start="0" data-duration="{total:.3f}" data-track-index="{n}"></video></div>')
+    trk = n + 1
     for i, c in enumerate(d["cenas"]):
         t = por_id.get(c["id"], {"ini": 0, "dur": 1})
         inner = '<div class="k-conteudo"></div>'
@@ -468,7 +471,8 @@ def _html(d: dict, tema: dict, customs: dict, tempos: dict | None) -> str:
                         **({"falado": {"geometria": falado.GEOMETRIA[d["aspecto"]], "fonte": d["fonte"], "safe": list(a["safe"])}}
                            if d.get("modo") == "falado" else {})}, ensure_ascii=False).replace("</", "<\\/")
     extra = _tem_acoes_js(d)
-    return HTML.format(css=_css_vars(tema), dur=f"{total:.3f}", cenas="\n".join(partes), dados=dados,
+    fixo = max(900, trk)                       # brilho e fixos depois de qualquer track de cena/extra
+    return HTML.format(css=_css_vars(tema), dur=f"{total:.3f}", cenas="\n".join(partes), dados=dados, tb=fixo, tf=fixo + 1,
                        w=a["w"], h=a["h"], asp=d["aspecto"], res="landscape" if a["w"] > a["h"] else "portrait",
                        extra=extra)
 
@@ -598,9 +602,15 @@ def _fontes(proj: Path, cj: Path, motion_dir: Path) -> list[Path]:
     if isinstance(d, dict):
         if isinstance(d.get("marca"), str):
             fs.append(motion_dir / "temas" / f"{d['marca']}.json")
+        if isinstance(d.get("camera"), dict) and isinstance(d["camera"].get("arquivo"), str):   # falado
+            fs.append(proj / d["camera"]["arquivo"])
+        if isinstance(d.get("palavras"), str):
+            fs.append(proj / d["palavras"])
         for c in d.get("cenas") if isinstance(d.get("cenas"), list) else []:
             if isinstance(c, dict):
-                fs += [proj / c[k] for k in ("arquivo", "html") if isinstance(c.get(k), str)]
+                fs += [proj / c[k] for k in ("arquivo", "html", "mascara") if isinstance(c.get(k), str)]
+                fs += [proj / b["arquivo"] for b in c.get("beats") or []
+                       if isinstance(b, dict) and b.get("faz") in ("imagem", "video") and isinstance(b.get("arquivo"), str)]
     return fs
 
 

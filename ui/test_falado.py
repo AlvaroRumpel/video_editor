@@ -92,6 +92,7 @@ BASE = {"marca": "pessoal", "aspecto": "9:16", "modo": "falado",
 def _fal(tmp_path, cam6s, mut=None):
     for f in ("corte.mp4", "corte720.mp4"):
         shutil.copy(cam6s / f, tmp_path / f)
+    (tmp_path / "f.png").write_bytes(b"png")
     (tmp_path / "palavras.json").write_text(json.dumps(
         [{"t": 0.2, "e": 0.5, "w": "muito"}, {"t": 0.6, "e": 0.9, "w": "rápido."}, {"t": 3.5, "e": 3.8, "w": "fim"}]))
     d = copy.deepcopy(BASE)
@@ -131,7 +132,7 @@ def test_falado_beat_perto_do_fim(tmp_path, cam6s):
 
 
 def test_falado_imagem_sem_credito(tmp_path, cam6s):
-    d = _fal(tmp_path, cam6s, lambda d: d["cenas"][1].update(layout="E", beats=[{"faz": "imagem", "s": 0.5, "arquivo": "corte.mp4"}]))
+    d = _fal(tmp_path, cam6s, lambda d: d["cenas"][1].update(layout="E", beats=[{"faz": "imagem", "s": 0.5, "arquivo": "f.png"}]))
     assert "credito" in _motivos(d, tmp_path)
 
 
@@ -308,8 +309,8 @@ BEAT_RUIM = [
     ("B", {"faz": "lista", "itens": "a"}, "itens"),
     ("D", {"faz": "chip", "texto": ""}, "texto"),
     ("C", {"faz": "palavra"}, "texto"),
-    ("E", {"faz": "imagem", "arquivo": "corte.mp4", "credito": "AP", "grifo": [0.5, 0.1, 0.6, 0.1]}, "grifo"),
-    ("E", {"faz": "imagem", "arquivo": "corte.mp4", "credito": "AP", "grifo": [0.1, 0.1]}, "grifo"),
+    ("E", {"faz": "imagem", "arquivo": "f.png", "credito": "AP", "grifo": [0.5, 0.1, 0.6, 0.1]}, "grifo"),
+    ("E", {"faz": "imagem", "arquivo": "f.png", "credito": "AP", "grifo": [0.1, 0.1]}, "grifo"),
     ("F", {"faz": "video", "arquivo": "corte.mp4", "moldura": "tv"}, "moldura"),
 ]
 
@@ -324,7 +325,7 @@ BEAT_BOM = [("A", {"faz": "titulo", "texto": "x", "label": "y"}), ("A", {"faz": 
             ("B", {"faz": "barras", "itens": [{"rotulo": "a", "valor": 0, "destaque": True}]}),
             ("B", {"faz": "fluxo", "caixas": ["a", "b"], "destaque": 1}), ("B", {"faz": "lista", "itens": ["a"]}),
             ("D", {"faz": "chip", "texto": "x"}),
-            ("E", {"faz": "imagem", "arquivo": "corte.mp4", "credito": "AP", "grifo": [0.2, 0.1, 0.8, 0.9]}),
+            ("E", {"faz": "imagem", "arquivo": "f.png", "credito": "AP", "grifo": [0.2, 0.1, 0.8, 0.9]}),
             ("F", {"faz": "video", "arquivo": "corte.mp4", "moldura": "browser"})]
 
 
@@ -456,3 +457,187 @@ def test_cli_validar(tmp_path, cam6s):
     d["cenas"][1]["ini"] = 3.0
     (tmp_path / "cenas.json").write_text(json.dumps(d))
     assert falado.validar(tmp_path)[0]
+
+
+# ---- revisão final ----
+@pytest.mark.parametrize("faz,lay,arq,ok", [("imagem", "E", "f.html", False), ("imagem", "E", "f.png", True),
+                                             ("video", "F", "f.mov", False), ("video", "F", "f.webm", True)])
+def test_falado_extensao_do_beat(tmp_path, cam6s, faz, lay, arq, ok):
+    d = _fal(tmp_path, cam6s, lambda d: d["cenas"][1].update(layout=lay, beats=[{"faz": faz, "s": 0.5, "arquivo": arq, "credito": "AP"}]))
+    (tmp_path / arq).write_bytes(b"x")
+    m = _motivos(d, tmp_path)
+    assert (m == "") if ok else ("arquivo precisa ser" in m and arq in m)
+
+
+def test_cobrir_zoom_bolha():
+    g = falado.GEOMETRIA["9:16"]["B"]
+    base = falado.cobrir(g["camera"], (1920, 1080), (960, 400), g["rosto"])
+    z = falado.cobrir(g["camera"], (1920, 1080), (960, 400), g["rosto"], g["zoom"])
+    assert g["zoom"] > 2 and z["escala"] == pytest.approx(base["escala"] * g["zoom"])
+    c = g["camera"]
+    assert z["x"] + 960 * z["escala"] == pytest.approx(c["w"] / 2, abs=1)       # rosto no centro da bolha
+    r = falado.cobrir(g["camera"], (1920, 1080), (40, 30), g["rosto"], g["zoom"])  # rosto no canto: clamp segura
+    assert r["x"] <= 0 and r["y"] <= 0 and r["x"] + 1920 * r["escala"] >= c["w"] and r["y"] + 1080 * r["escala"] >= c["h"]
+    assert falado.escala_max("9:16", "B", (1920, 1080)) < 1
+
+
+def test_resolver_bolha_com_zoom(tmp_path, cam6s):
+    d = _fal(tmp_path, cam6s, lambda d: d["cenas"][1].update(layout="B"))
+    r = motion.resolver(d, motion.carregar_tema("pessoal"), tmp_path)
+    assert r["cenas"][1]["camera_px"]["escala"] == pytest.approx(340 / 1080 * falado.ZOOM_B)
+
+
+def test_mascaras_regera_quando_ini_fim_muda(tmp_path, cam6s):
+    def mut(d):
+        d["cenas"][0].update(layout="C", fim=0.2, beats=[])
+        d["cenas"][1].update(ini=0.2)
+    d = _fal(tmp_path, cam6s, mut)
+    cj = tmp_path / "cenas.json"
+    cj.write_text(json.dumps(d), encoding="utf-8")
+    assert falado.mascaras(tmp_path, _remove=_remove_falso) == ["c01"]
+    assert falado.mascaras(tmp_path, _remove=_remove_falso) == []
+    d = json.loads(cj.read_text(encoding="utf-8"))
+    d["cenas"][0]["fim"] = d["cenas"][1]["ini"] = 0.3
+    cj.write_text(json.dumps(d), encoding="utf-8")
+    assert falado.mascaras(tmp_path, _remove=_remove_falso) == ["c01"]
+    assert _probe(tmp_path / "falado/mascaras/c01.webm")["nb_read_frames"] == "9"
+    d = json.loads(cj.read_text(encoding="utf-8"))
+    d["camera"]["arquivo"] = "c2.mp4"
+    shutil.copy(tmp_path / "corte.mp4", tmp_path / "c2.mp4")
+    import os
+    os.utime(tmp_path / "c2.mp4", (0, 0))                 # câmera "velha": só o caminho mudou
+    cj.write_text(json.dumps(d), encoding="utf-8")
+    assert falado.mascaras(tmp_path, _remove=_remove_falso) == ["c01"]
+
+
+def test_mascara_fora_do_c_ignorada(tmp_path, cam6s):
+    r, tema, comp, html = _montado(tmp_path, cam6s)          # c01 é F com mascara
+    assert "f-m-c01" not in html and "mascara" not in r["cenas"][0]
+    d = _fal(tmp_path, cam6s, lambda d: d["cenas"][1].update(mascara="corte.mp4"))
+    assert any("c02" in a and "mascara" in a for a in falado.avisos(d))
+
+
+def test_tracks_unicos_com_120_cenas(tmp_path, cam6s):
+    import re
+    shutil.copy(cam6s / "corte.mp4", tmp_path / "m.webm")
+    d = _fal(tmp_path, cam6s, lambda d: d.update(cenas=[
+        {"id": f"c{i:03d}", "tipo": "falado", "layout": "C", "ini": i * 0.05, "fim": (i + 1) * 0.05, "mascara": "m.webm"}
+        for i in range(120)]))
+    tema = motion.carregar_tema("pessoal")
+    html = motion._html(motion.resolver(d, tema, tmp_path), tema, {}, None)
+    tracks = re.findall(r'data-track-index="(\d+)"', html)
+    assert len(tracks) == 120 + 1 + 120 + 2 and len(tracks) == len(set(tracks))
+
+
+def test_fontes_inclui_insumos_do_falado(tmp_path, cam6s):
+    def mut(d):
+        d["cenas"][0].update(layout="C", beats=[], mascara="m.webm")
+        d["cenas"][1].update(layout="E", beats=[{"faz": "imagem", "s": 0.5, "arquivo": "f.png", "credito": "AP"}])
+    d = _fal(tmp_path, cam6s, mut)
+    (tmp_path / "cenas.json").write_text(json.dumps(d), encoding="utf-8")
+    fs = set(motion._fontes(tmp_path, tmp_path / "cenas.json", motion.MOTION))
+    assert {tmp_path / x for x in ("corte.mp4", "palavras.json", "m.webm", "f.png")} <= fs
+
+
+def _render_proj(tmp_path, monkeypatch, camera="corte.mp4"):
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=320x240:r=30:d=2", "-f", "lavfi",
+                    "-i", "sine=f=440:d=2", "-shortest", "-pix_fmt", "yuv420p", str(tmp_path / "corte.mp4")], check=True)
+    (tmp_path / "cenas.json").write_text(json.dumps({"camera": {"arquivo": camera}}), encoding="utf-8")
+    (tmp_path / "ui").mkdir()
+    chamado = []
+
+    def fake(proj, rascunho=False, lang=None):
+        chamado.append(1)
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=320x240:r=30:d=2",
+                        "-pix_fmt", "yuv420p", str(proj / "video.mp4")], check=True)
+        return {"ok": True, "video": str(proj / "video.mp4"), "duracao": 2.0}
+    monkeypatch.setattr(motion, "render", fake)
+    return chamado
+
+
+def test_render_state_ilegivel_nao_sobrescreve(tmp_path, monkeypatch):
+    _render_proj(tmp_path, monkeypatch)
+    st = tmp_path / "ui" / "state.json"
+    st.write_text('{"formato": "falado", "aprov', encoding="utf-8")      # meio escrito pela UI
+    assert falado.render(tmp_path)["ok"]
+    assert st.read_text(encoding="utf-8") == '{"formato": "falado", "aprov'
+
+
+def test_render_recusa_camera_igual_saida(tmp_path, monkeypatch):
+    chamado = _render_proj(tmp_path, monkeypatch, camera="final.mp4")
+    shutil.copy(tmp_path / "corte.mp4", tmp_path / "final.mp4")
+    with pytest.raises(ValueError, match="própria saída"):
+        falado.render(tmp_path)
+    assert not chamado
+
+
+def test_render_falha_nao_pisa_final(tmp_path, monkeypatch):
+    import narrado
+    _render_proj(tmp_path, monkeypatch)
+    (tmp_path / "final.mp4").write_bytes(b"final bom")
+    orig = narrado._ff
+
+    def ff(args):
+        if args[-1].endswith(".tmp.mp4"):
+            Path(args[-1]).write_bytes(b"meio")
+            raise subprocess.CalledProcessError(1, "ffmpeg")
+        return orig(args)
+    monkeypatch.setattr(narrado, "_ff", ff)
+    with pytest.raises(subprocess.CalledProcessError):
+        falado.render(tmp_path)
+    assert (tmp_path / "final.mp4").read_bytes() == b"final bom"
+    assert not list(tmp_path.glob(".final*"))
+
+
+LONGAS = ["automatização", "desenvolvimento", "responsabilidade", "inconstitucionalissimamente", "ok"]
+
+
+def _pagina(pg, index):
+    pg.goto(Path(index).resolve().as_uri())
+    pg.wait_for_function("window.__kit !== undefined", timeout=20000)
+    pg.evaluate("document.fonts.ready.then(() => true)")
+
+
+JS_LEGS = """t => { __kit.ir(t); return [...document.querySelectorAll('.f-leg')].map(e => ({
+    sw: e.scrollWidth, cw: e.clientWidth, sh: e.scrollHeight, ch: e.clientHeight, fs: parseFloat(e.style.fontSize)})); }"""
+
+
+@pw
+def test_falado_e2e_legenda_longa_e_painel(tmp_path, cam6s):
+    """Palavras longas cabem na zona da legenda (B 9:16 e A 16:9) e a deriva do painel não salta entre cenas com painel."""
+    from playwright.sync_api import sync_playwright
+    pal = json.dumps([{"t": t, "e": t + 0.2, "w": w} for t, w in zip((0.2, 0.5, 0.8, 3.6, 3.9), LONGAS)])
+    casos = {"9:16": lambda d: (d["cenas"][0].update(layout="B", beats=[], destaques=["desenvolvimento"]),
+                                d["cenas"][1].update(layout="A")),
+             "16:9": lambda d: (d.update(aspecto="16:9"), d["cenas"].pop(), d["cenas"][0].update(layout="A", fim=6.0, beats=[]))}
+    idx = {}
+    for asp, mut in casos.items():                # montar usa o playwright síncrono: antes do browser do teste
+        proj = tmp_path / asp.replace(":", "x")
+        proj.mkdir()
+        d = _fal(proj, cam6s, mut)
+        (proj / "palavras.json").write_text(pal, encoding="utf-8")
+        (proj / "cenas.json").write_text(json.dumps(d), encoding="utf-8")
+        r = motion.montar(proj)
+        assert r["ok"], (asp, r.get("erros") or r)
+        idx[asp] = (r["index"], d["cenas"][0]["layout"])
+    with sync_playwright() as p:
+        b = p.chromium.launch(args=["--allow-file-access-from-files"])
+        try:
+            for asp, (index, lay) in idx.items():
+                a = motion.ASPECTOS[asp]
+                pg = b.new_page(viewport={"width": a["w"], "height": a["h"]})
+                _pagina(pg, index)
+                legs = pg.evaluate(JS_LEGS, 1.0)
+                assert len(legs) == 2
+                for g in legs:
+                    assert g["sw"] <= g["cw"] + 1 and g["sh"] <= g["ch"] + 1, (asp, g)
+                L = falado.GEOMETRIA[asp][lay]["legenda"]
+                assert legs[0]["fs"] < round(L["h"] * 0.45)               # 3 palavras longas: a fonte desceu
+                if asp == "9:16":
+                    esc = lambda t: pg.evaluate("""t => { __kit.ir(t);
+                        return parseFloat(document.getElementById('f-painel').style.transform.split('scale(')[1]); }""", t)
+                    x, z = esc(2.99), esc(3.01)                           # B -> A: painel nos dois lados
+                    assert z > 1.001 and abs(z - x) < 0.001, (x, z)
+                pg.close()
+        finally:
+            b.close()
