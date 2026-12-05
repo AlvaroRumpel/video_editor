@@ -1,0 +1,60 @@
+{
+  "skills": {
+    "carousel-narratives": {
+      "commit": "24ef3c1e3d7fde66cc5f1c5953cd6c1d7afc0b4f",
+      "computedHash": "641c80e3c183f7b658b1a5af34730b6202d6e57fdd262c79bf966c562a6c55db",
+      "skillPath": "skills/carousel-narratives/SKILL.md",
+      "source": "yaxeen/storytelling-skills",
+      "sourceType": "github"
+    },
+    "content-principles": {
+      "commit": "18f96703c98763b9c3bd647a46f2e031bda4a29d",
+      "computedHash": "5f46df8375c250d3cc32ef714515b287a24e1f24a4df046cbb0b62199f0a72d8",
+      "skillPath": "content-principles/SKILL.md",
+      "source": "aiwithremy/content-principles",
+      "sourceType": "github"
+    },
+    "kallaway-storytelling": {
+      "commit": "1d80a5ccec0384becda952719bffb7263d375084",
+      "computedHash": "279ffa495ad93601cfc3da515bcb360ec28e065c17259c49224458b8bf7036a7",
+      "skillPath": "skills/kallaway-storytelling/SKILL.md",
+      "source": "anthonysurfermx/creator-knowledge-engine",
+      "sourceType": "github"
+    },
+    "long-form-youtube": {
+      "commit": "24ef3c1e3d7fde66cc5f1c5953cd6c1d7afc0b4f",
+      "computedHash": "4c7860e0d89ffc58d4b7b0ff4f08aa10008305ec80408314c0326f5103134be8",
+      "skillPath": "skills/long-form-youtube/SKILL.md",
+      "source": "yaxeen/storytelling-skills",
+      "sourceType": "github"
+    },
+    "retention-audit": {
+      "commit": "24ef3c1e3d7fde66cc5f1c5953cd6c1d7afc0b4f",
+      "computedHash": "b92037ee81f0bf1b04794c153a4d8f81c530b42ad335c58d7b740e63e0862f30",
+      "skillPath": "skills/retention-audit/SKILL.md",
+      "source": "yaxeen/storytelling-skills",
+      "sourceType": "github"
+    },
+    "story-scope": {
+      "computedHash": "",
+      "skillPath": "skills/story-scope/SKILL.md",
+      "source": "gillesdandrea/gda-skills",
+      "sourceType": "github"
+    },
+    "storytelling-hooks": {
+      "commit": "24ef3c1e3d7fde66cc5f1c5953cd6c1d7afc0b4f",
+      "computedHash": "c4756d24f3f50b826c34af8aa04da05f5cd993c07511f4cee7e29d5d1b672951",
+      "skillPath": "skills/storytelling-hooks/SKILL.md",
+      "source": "yaxeen/storytelling-skills",
+      "sourceType": "github"
+    },
+    "titles-and-thumbnails": {
+      "commit": "24ef3c1e3d7fde66cc5f1c5953cd6c1d7afc0b4f",
+      "computedHash": "fbfd45163187acbd4564578d54f4b8081236de7de5bcb4d33461f76e0a727e82",
+      "skillPath": "skills/titles-and-thumbnails/SKILL.md",
+      "source": "yaxeen/storytelling-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

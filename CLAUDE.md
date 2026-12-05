@@ -131,6 +131,37 @@ inspiração de ângulo, nunca fato. `python ui/pesquisa.py validar` antes de
 pedir aprovação; `snapshot` guarda as páginas em `fontes/`. Busca =
 WebSearch/WebFetch da sessão (sem custo, sem orçamento).
 
+Skills de roteiro (`.claude/skills/`), por etapa:
+- **Curto** (ads, reel, conceitos de `referencia`, gancho de clipe do Clip
+  Factory): `content-principles` é a postura e vence em conflito (um
+  espectador só, linha 1 vende a linha 2, loop novo antes do anterior
+  fechar). `kallaway-storytelling` dá o ritmo: arco que abre em ~70%, cai e
+  volta; loops contexto → revelação; "mas/portanto" no lugar de "e então";
+  no máx. 2 re-ganchos. `storytelling-hooks` só para as 3 camadas do gancho
+  (1º quadro, fala, texto na tela sem repetir a fala); as variações dela são
+  banco de ideias, não fórmula.
+- **Longo** (§0.0): `long-form-youtube` (título + thumb travados antes do
+  roteiro, tabela de loops abre/fecha, re-gancho em 40–60%) +
+  `kallaway-storytelling`.
+- **Título e thumb**: `titles-and-thumbnails` para o par título/thumb;
+  `Formatos/thumbnail.md` manda no visual.
+- **Carrossel** (posts de feed Anotus/Campeio da pauta, `slide_NN.png`):
+  `carousel-narratives` para a narrativa slide a slide (1 ideia por slide,
+  slide 1 = gancho, último fecha o gancho + 1 CTA); `content-principles` vale
+  igual. Visual: `justmind/divulgacao/INSTAGRAM-FEED.md` (Anotus) e
+  `edit/shorts/campeio/BRAND.md` (Campeio).
+- **Pós-publicação**: `retention-audit` só com o gráfico de retenção do
+  YouTube Studio (print); sem gráfico, não audita.
+- Fato usado como revelação/gancho ("nota de choque" do Kallaway) precisa de
+  `[F#]`; nenhuma skill inventa número.
+
+Todo roteiro (longo §0.0, ads, conceitos de `referencia`) passa pela skill
+`story-scope` em modo audit antes do `waiting_reply` de
+aprovação: ramo nonfiction para a estrutura, narrative para as cenas. Do
+relatório, corrigir só o que for defeito concreto (abertura de manual, final que
+explica, sequência de perguntas de template) sem mudar o sentido de nenhum
+`[F#]`; o resto vai como nota curta no `resultado`.
+
 Footage/foto de terceiros (b-roll) só via `python ui/stock.py` — licença e
 crédito ficam em `broll.json`/`creditos.md`; nunca baixar à mão. Sem custo,
 sem orçamento. Fluxo: `padrao-youtube-longo.md` §5.1.
