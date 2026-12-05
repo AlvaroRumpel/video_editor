@@ -249,6 +249,9 @@ def validar(dados, proj: Path, lang: str | None = None) -> list[dict]:
         if tipo not in TIPOS:
             e(i, f"tipo desconhecido: {tipo!r}")
             continue
+        if (tipo == "falado") != (dados.get("modo") == "falado"):
+            e(i, "tipo falado só vale com modo falado (e modo falado só aceita tipo falado)")
+            continue
         if "fundo" in c and c["fundo"] not in FUNDOS:
             e(i, f"fundo inválido: {c['fundo']!r}")
         if "dur" in c and not (_num(c["dur"]) and c["dur"] > 0):
@@ -433,6 +436,7 @@ def _html(d: dict, tema: dict, customs: dict, tempos: dict | None) -> str:
     if d.get("modo") == "falado":
         partes.append('<div id="f-cam"><video id="f-cam-v" class="clip" src="midia/camera.mp4" muted playsinline '
                       f'data-start="0" data-duration="{total:.3f}" data-track-index="50"></video></div>')
+    trk = 100                                  # track único para cada vídeo extra do falado
     for i, c in enumerate(d["cenas"]):
         t = por_id.get(c["id"], {"ini": 0, "dur": 1})
         inner = '<div class="k-conteudo"></div>'
@@ -449,12 +453,14 @@ def _html(d: dict, tema: dict, customs: dict, tempos: dict | None) -> str:
             fim = t["ini"] + t["dur"]
             if c.get("mascara"):
                 partes.append(f'<video id="f-m-{c["id"]}" class="clip" src="{c["mascara"]}" muted playsinline '
-                              f'{_attrs(t, 100 + i)}></video>')
+                              f'{_attrs(t, trk)}></video>')
+                trk += 1
             for n, b in enumerate(c.get("beats", [])):
                 if b["faz"] == "video":
                     ini = t["ini"] + b["s"]
                     partes.append(f'<video id="f-b-{c["id"]}-{n}" class="clip" src="{b["arquivo"]}" muted playsinline '
-                                  f'{_attrs({"ini": ini, "dur": fim - ini}, 100 + i)}></video>')
+                                  f'{_attrs({"ini": ini, "dur": fim - ini}, trk)}></video>')
+                    trk += 1
     cenas_js = [{k: v for k, v in c.items() if not k.startswith("_")} for c in d["cenas"]]
     a = ASPECTOS[d["aspecto"]]
     dados = json.dumps({"tema": _tema_js(tema), "cenas": cenas_js, "largura": a["w"], "altura": a["h"],

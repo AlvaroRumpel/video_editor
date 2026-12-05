@@ -160,3 +160,67 @@ def test_resolver_falado(tmp_path, cam6s):
     c = r["cenas"][0]
     assert c["saida"] is None and c["dur"] == pytest.approx(3.4) and c["fundo"] == "escuro" and c["fixos"] is False
     assert c["legendas"] and "escala" in c["camera_px"]
+
+
+def test_falado_beat_s_negativo(tmp_path, cam6s):
+    d = _fal(tmp_path, cam6s, lambda d: d["cenas"][0]["beats"][0].update(s=-0.5))
+    assert "beat" in _motivos(d, tmp_path)
+
+
+def test_falado_camera_corrompida_vira_erro(tmp_path, cam6s):
+    d = _fal(tmp_path, cam6s)
+    (tmp_path / "corte.mp4").write_bytes(b"nao e video")
+    assert "camera" in _motivos(d, tmp_path)
+
+
+def test_falado_tipo_e_modo_casam(tmp_path, cam6s):
+    d = _fal(tmp_path, cam6s, lambda d: d["cenas"][1].update(tipo="frase"))
+    assert motion.validar(d, tmp_path)
+    d = _fal(tmp_path, cam6s, lambda d: d.pop("modo"))
+    assert motion.validar(d, tmp_path)
+
+
+def _montado(tmp_path, cam6s, extra_beats=True, mut=None):
+    def m(d):
+        if extra_beats:
+            shutil.copy(tmp_path / "corte.mp4", tmp_path / "b.mp4")
+            (tmp_path / "x.png").write_bytes(b"png")
+            d["cenas"][0].update(layout="F", beats=[{"faz": "video", "s": 0.5, "arquivo": "b.mp4"}], mascara="b.mp4")
+            d["cenas"][1].update(layout="E", beats=[{"faz": "imagem", "s": 0.5, "arquivo": "x.png", "credito": "AP"}])
+        if mut:
+            mut(d)
+    d = _fal(tmp_path, cam6s, m)
+    tema = motion.carregar_tema("pessoal")
+    r = motion.resolver(d, tema, tmp_path)
+    comp = tmp_path / "motion"
+    motion._preparar(comp, tmp_path, r, tema, motion.MOTION)
+    tempos = {"duracao": 6.0, "cenas": [{"id": "c01", "ini": 0, "dur": 3.4}, {"id": "c02", "ini": 3.4, "dur": 2.6}]}
+    return r, tema, comp, motion._html(r, tema, {}, tempos)
+
+
+def test_html_e_preparar_falado(tmp_path, cam6s):
+    import re
+    r, tema, comp, html = _montado(tmp_path, cam6s)
+    assert re.search(r'<div id="f-cam"><video id="f-cam-v" class="clip" src="midia/camera.mp4"[^>]*data-duration="6.000"', html)
+    dados = json.loads(re.search(r"__KIT_DADOS = (.*?);</script>", html).group(1))
+    assert set(dados["falado"]) == {"geometria", "fonte"} and dados["falado"]["fonte"] == [1920, 1080]
+    assert html.count('src="kit/falado.js"') == 1
+    tracks = re.findall(r'data-track-index="(\d+)"', html)
+    assert len(tracks) == len(set(tracks))
+    assert (comp / "midia" / "camera.mp4").is_file() and (comp / "b.mp4").is_file() and (comp / "x.png").is_file()
+
+
+def test_html_sem_falado_js_fora_do_modo(tmp_path):
+    d = {"marca": "pessoal", "cenas": [{"id": "c01", "tipo": "frase", "linhas": [{"texto": "oi"}]}]}
+    tema = motion.carregar_tema("pessoal")
+    html = motion._html(motion.resolver(d, tema, tmp_path), tema, {}, None)
+    assert "falado.js" not in html and "f-cam" not in html
+    assert motion._tem_acoes_js({"modo": "doc", "cenas": []}).count("falado.js") == 0
+
+
+def test_preparar_falado_rejeita_dotdot(tmp_path, cam6s):
+    def mut(d):
+        d["cenas"][0]["beats"] = [{"faz": "video", "s": 0.5, "arquivo": "../b.mp4"}]
+        d["cenas"][0]["layout"] = "F"
+    with pytest.raises(ValueError):
+        _montado(tmp_path, cam6s, extra_beats=False, mut=lambda d: (mut(d), d["cenas"][0]["beats"][0].update(arquivo="../b.mp4")))

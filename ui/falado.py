@@ -87,10 +87,13 @@ def _fonte(proj, cam):
     p = motion._dentro(proj, cam.get("arquivo")) if isinstance(cam, dict) else None
     if p is None:
         return None
-    out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-                          "stream=width,height", "-of", "json", str(p)], capture_output=True, text=True, check=True).stdout
-    s = json.loads(out)["streams"][0]
-    return s["width"], s["height"], motion._duracao(p)
+    try:
+        out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                              "stream=width,height", "-of", "json", str(p)], capture_output=True, text=True, check=True).stdout
+        s = json.loads(out)["streams"][0]
+        return s["width"], s["height"], motion._duracao(p)
+    except (subprocess.CalledProcessError, ValueError, KeyError, IndexError):
+        return None
 
 
 def validar_raiz(dados, proj, e):
