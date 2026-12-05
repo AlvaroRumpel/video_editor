@@ -367,7 +367,7 @@ def test_protocolo_dublagem_documentado():
         assert cmd in receita, cmd
     claude = (pipeline.ROOT / "CLAUDE.md").read_text(encoding="utf-8")
     assert "## Dublagem" in claude and "glossario.json" in claude and "vozes.json" in claude
-    assert '| "overlays" | "traducao"`' in claude and '`"lang": "<xx>"`' in claude
+    assert '| "overlays" | "traducao"' in claude and '`"lang": "<xx>"`' in claude
 
 
 def test_tts_invalido_nao_gasta(tts_root):
