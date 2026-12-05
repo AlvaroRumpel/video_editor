@@ -178,7 +178,7 @@ def _traducao(proj: Path, lang=None) -> dict:
         if not isinstance(t, dict):
             raise ValueError("textos.json inválido")
         for orig, v in t.items():
-            if isinstance(v, dict) and v.get("id"):   # sem id não dá pra responder `cNN:`
+            if isinstance(v, dict) and v.get("id"):   # sem id não dá pra responder `tNN:`
                 textos.append({"id": v.get("id") or "", "orig": orig, "trad": v.get("trad") or "",
                                "arquivos": list(v.get("arquivos") or [])})
     return {"lang": lang, "cps": cps, "frases": frases, "textos": textos}
