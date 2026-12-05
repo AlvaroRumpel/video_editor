@@ -70,11 +70,11 @@ Cada etapa: `eventos.py etapa <proj> <id> inicio` e `fim --nota` (ver "Etapas" d
    ```json
    {"marca": "pessoal", "aspecto": "9:16", "modo": "falado",
     "camera": {"arquivo": "corte.mp4", "rosto": [960, 400]}, "palavras": "palavras.json",
-    "cenas": [{"id": "t01", "tipo": "falado", "layout": "C", "ini": 0.0, "fim": 3.2,
-               "destaques": ["rapido"], "beats": [{"faz": "palavra", "s": 0.4, "texto": "RÁPIDO"}]}]}
+    "cenas": [{"id": "c01", "tipo": "falado", "layout": "D", "ini": 0.0, "fim": 3.2,
+               "destaques": ["rapido"], "beats": [{"faz": "chip", "s": 0.4, "texto": "3 apps no ar"}]}]}
    ```
    Regras: cenas contínuas a partir de 0 (`ini` = `fim` da anterior), `fim` ≤ duração de
-   `corte.mp4`, ids `tNN`, `s` do beat em segundos **dentro da cena** (≤ duração − 0,8) alinhado à
+   `corte.mp4`, ids `cNN`, `s` do beat em segundos **dentro da cena** (≤ duração − 0,8) alinhado à
    palavra-chave em `palavras.json`. Beats (`faz`) e campos:
 
    | `faz` | layouts | campos |
@@ -91,12 +91,12 @@ Cada etapa: `eventos.py etapa <proj> <id> inicio` e `fim --nota` (ver "Etapas" d
 
    Validar: `python ui/falado.py validar <proj>` (erros com motivo, exit 1; avisos de layout longo
    demais, exit 0). Corrigir até `ok`.
-   Folha: `python ui/falado.py folha <proj>` → `layouts/tNN.png` + `layouts/folha.json` (um quadro
+   Folha: `python ui/falado.py folha <proj>` → `layouts/cNN.png` + `layouts/folha.json` (um quadro
    por trecho: id, letra, texto falado). `waiting_reply` com `"folha": "layouts"`: "layouts: N
-   trechos — aprove na aba Aprovação" (+ `espera` da etapa). Resposta `ok` + exceções: `t07:B` troca o
-   layout, `t03:não` = sem gráfico (vira D); aplicar, re-`validar`, re-`folha` só se algo mudou.
+   trechos — aprove na aba Aprovação" (+ `espera` da etapa). Resposta `ok` + exceções: `c07:B` troca o
+   layout, `c03:não` = sem gráfico (vira D); aplicar, re-`validar`, re-`folha` só se algo mudou.
    Layout polêmico ou recorte escolhido entre alternativas reais:
-   `python ui/eventos.py decisao <proj> outro "t07 em B" --etapa layouts --alt "t07 em A" --motivo "layout: ..."`.
+   `python ui/eventos.py decisao <proj> outro "c07 em B" --etapa layouts --alt "c07 em A" --motivo "layout: ..."`.
 5. **producao** — insumos por layout, tudo local:
    - E: print da manchete via `python ui/pesquisa.py snapshot <pesquisa.md> <proj>/fontes`; crédito
      visível = veículo + data; o fato dito leva `[F#]` oficial/doutrina em `pesquisa.md` (regra de Fontes).

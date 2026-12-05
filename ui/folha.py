@@ -14,7 +14,7 @@ TIPOS = ("broll", "clips", "conceitos", "overlays", "layouts", "traducao")
 X_PADRAO = 636
 ANIMATIC_RE = re.compile(r"animatic-[A-Z]\.png")
 OVERLAY_PNG_RE = re.compile(r"overlays/o\d{2,3}\.png")
-LAYOUT_PNG_RE = re.compile(r"layouts/[ct]\d{2,3}\.png")
+LAYOUT_PNG_RE = re.compile(r"layouts/c\d{2,3}\.png")
 LANG_RE = re.compile(r"[a-z]{2}")
 
 
@@ -178,7 +178,7 @@ def _traducao(proj: Path, lang=None) -> dict:
         if not isinstance(t, dict):
             raise ValueError("textos.json inválido")
         for orig, v in t.items():
-            if isinstance(v, dict) and v.get("id"):   # sem id não dá pra responder `tNN:`
+            if isinstance(v, dict) and v.get("id"):   # sem id não dá pra responder `cNN:`
                 textos.append({"id": v.get("id") or "", "orig": orig, "trad": v.get("trad") or "",
                                "arquivos": list(v.get("arquivos") or [])})
     return {"lang": lang, "cps": cps, "frases": frases, "textos": textos}
