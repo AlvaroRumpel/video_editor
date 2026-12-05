@@ -63,3 +63,100 @@ def test_legendas_com_ini_absoluto():
     assert [x["t0"] for x in g] == [5, 5.6]
     assert g[0]["t1"] == 5.6 and g[-1]["t1"] == 8
     assert [p["w"] for x in g for p in x["pal"]] == ["a", 'b."', "c", ""]
+
+
+# ---- modo falado no motion ----
+import copy
+import json
+import shutil
+import subprocess
+
+
+@pytest.fixture(scope="module")
+def cam6s(tmp_path_factory):
+    d = tmp_path_factory.mktemp("cam")
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1920x1080:r=30:d=6",
+                    "-pix_fmt", "yuv420p", str(d / "corte.mp4")], check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1280x720:r=30:d=6",
+                    "-pix_fmt", "yuv420p", str(d / "corte720.mp4")], check=True)
+    return d
+
+
+BASE = {"marca": "pessoal", "aspecto": "9:16", "modo": "falado",
+        "camera": {"arquivo": "corte.mp4", "rosto": [960, 400]}, "palavras": "palavras.json",
+        "cenas": [{"id": "c01", "tipo": "falado", "layout": "D", "ini": 0.0, "fim": 3.4, "destaques": ["rapido"],
+                   "beats": [{"faz": "chip", "s": 1.2, "texto": "3 apps no ar"}]},
+                  {"id": "c02", "tipo": "falado", "layout": "A", "ini": 3.4, "fim": 6.0}]}
+
+
+def _fal(tmp_path, cam6s, mut=None):
+    for f in ("corte.mp4", "corte720.mp4"):
+        shutil.copy(cam6s / f, tmp_path / f)
+    (tmp_path / "palavras.json").write_text(json.dumps(
+        [{"t": 0.2, "e": 0.5, "w": "muito"}, {"t": 0.6, "e": 0.9, "w": "rápido."}, {"t": 3.5, "e": 3.8, "w": "fim"}]))
+    d = copy.deepcopy(BASE)
+    if mut:
+        mut(d)
+    return d
+
+
+def _motivos(d, tmp_path):
+    return " | ".join(x["motivo"] for x in motion.validar(d, tmp_path))
+
+
+def test_valida_falado_ok(tmp_path, cam6s):
+    assert motion.validar(_fal(tmp_path, cam6s), tmp_path) == []
+
+
+@pytest.mark.parametrize("ini", [3.5, 3.3])
+def test_falado_buraco_ou_sobreposicao(tmp_path, cam6s, ini):
+    d = _fal(tmp_path, cam6s, lambda d: d["cenas"][1].update(ini=ini))
+    assert "contínu" in _motivos(d, tmp_path)
+
+
+def test_falado_passa_da_camera(tmp_path, cam6s):
+    d = _fal(tmp_path, cam6s, lambda d: d["cenas"][1].update(fim=7.0))
+    assert "câmera" in _motivos(d, tmp_path)
+
+
+def test_falado_beat_fora_do_layout(tmp_path, cam6s):
+    d = _fal(tmp_path, cam6s, lambda d: d["cenas"][1].update(beats=[{"faz": "chip", "s": 0.5, "texto": "x"}]))
+    m = _motivos(d, tmp_path)
+    assert "chip" in m and "D" in m
+
+
+def test_falado_beat_perto_do_fim(tmp_path, cam6s):
+    d = _fal(tmp_path, cam6s, lambda d: d["cenas"][0]["beats"][0].update(s=2.8))
+    assert "beat" in _motivos(d, tmp_path)
+
+
+def test_falado_imagem_sem_credito(tmp_path, cam6s):
+    d = _fal(tmp_path, cam6s, lambda d: d["cenas"][1].update(layout="E", beats=[{"faz": "imagem", "s": 0.5, "arquivo": "corte.mp4"}]))
+    assert "credito" in _motivos(d, tmp_path)
+
+
+def test_falado_cd_bloqueado_720p(tmp_path, cam6s):
+    def mut(d):
+        d["camera"]["arquivo"] = "corte720.mp4"
+        d["cenas"][1].update(layout="C")
+    m = _motivos(_fal(tmp_path, cam6s, mut), tmp_path)
+    assert "720" in m or "ampli" in m
+    d = _fal(tmp_path, cam6s, lambda d: (mut(d), d.update(aspecto="16:9")))
+    assert "ampli" not in _motivos(d, tmp_path)
+
+
+def test_falado_layout_longo_avisa(tmp_path, cam6s):
+    d = _fal(tmp_path, cam6s, lambda d: (d["cenas"].pop(), d["cenas"][0].update(fim=7.0, beats=[])))
+    # câmera de 6 s: usa um corte maior só no aviso (validar checa a câmera, avisos não)
+    assert any("c01" in a for a in falado.avisos(d))
+    d["cenas"][0]["fim"] = 6.0
+    d["cenas"][0]["ini"] = 0.0
+    assert motion.validar(d, tmp_path) == []
+
+
+def test_resolver_falado(tmp_path, cam6s):
+    d = _fal(tmp_path, cam6s)
+    r = motion.resolver(d, motion.carregar_tema("pessoal"), tmp_path)
+    c = r["cenas"][0]
+    assert c["saida"] is None and c["dur"] == pytest.approx(3.4) and c["fundo"] == "escuro" and c["fixos"] is False
+    assert c["legendas"] and "escala" in c["camera_px"]

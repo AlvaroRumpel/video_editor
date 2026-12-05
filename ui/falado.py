@@ -72,3 +72,90 @@ def legendas(palavras, ini, fim, destaques, max_pal=3, pausa=0.35):
     for i, g in enumerate(out):
         g["t1"] = out[i + 1]["t0"] if i + 1 < len(out) else fim
     return out
+
+
+FAZ = {"titulo": "ABEF", "numero": "ABEF", "barras": "AB", "fluxo": "AB", "lista": "AB", "chip": "D",
+       "palavra": "C", "imagem": "E", "video": "F"}
+LIMITE_LAYOUT = {"9:16": 6.0, "16:9": 12.0}
+TOL = 0.01
+
+
+def _fonte(proj, cam):
+    """(w, h, dur) da câmera via ffprobe, ou None."""
+    import json, subprocess
+    import motion
+    p = motion._dentro(proj, cam.get("arquivo")) if isinstance(cam, dict) else None
+    if p is None:
+        return None
+    out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                          "stream=width,height", "-of", "json", str(p)], capture_output=True, text=True, check=True).stdout
+    s = json.loads(out)["streams"][0]
+    return s["width"], s["height"], motion._duracao(p)
+
+
+def validar_raiz(dados, proj, e):
+    import motion
+    cam = dados.get("camera")
+    f = _fonte(proj, cam)
+    r = cam.get("rosto") if isinstance(cam, dict) else None
+    if f is None:
+        e("raiz", "camera: precisa de {arquivo, rosto} com arquivo no projeto")
+        return
+    if not (isinstance(r, list) and len(r) == 2 and all(motion._num(v) for v in r)):
+        e("raiz", "camera.rosto precisa ser [x, y] em pixels da fonte")
+    if not motion._rel_ok(cam["arquivo"]):
+        e("raiz", "camera.arquivo precisa ser caminho relativo sem '..'")
+    p = dados.get("palavras")
+    if not motion._rel_ok(p) or motion._dentro(proj, p) is None:
+        e("raiz", "palavras: arquivo relativo existente no projeto")
+    cenas = [c for c in dados.get("cenas") or [] if isinstance(c, dict)]
+    if not all(motion._num(c.get("ini")) and motion._num(c.get("fim")) for c in cenas):
+        return                                   # validar_cena reclama de cada uma
+    prev = 0.0
+    for c in cenas:
+        if abs(c["ini"] - prev) > TOL:
+            e(c.get("id", "raiz"), f"cenas precisam ser contínuas a partir de 0: ini {c['ini']} ≠ {prev}")
+        prev = c["fim"]
+    if cenas and prev > f[2] + 0.05:
+        e("raiz", f"último fim {prev}s passa da câmera ({f[2]}s)")
+    asp = dados.get("aspecto", "9:16")
+    if asp in GEOMETRIA:
+        for c in cenas:
+            if c.get("layout") in ("C", "D") and escala_max(asp, c["layout"], f[:2]) > 2.5:
+                e(c.get("id", "raiz"), f"layout {c['layout']} em {asp} com câmera {f[0]}x{f[1]}: ampliação "
+                  f"{escala_max(asp, c['layout'], f[:2]):.1f}x (fonte de 720p não serve, use 1080p)")
+
+
+def validar_cena(c, proj, e, dur_beat=0.8):
+    import motion
+    if c.get("layout") not in LAYOUTS:
+        e(f"layout inválido: {c.get('layout')!r} ({'/'.join(LAYOUTS)})")
+    if not (motion._num(c.get("ini")) and motion._num(c.get("fim")) and c["fim"] > c["ini"]):
+        e("ini/fim precisam ser números com fim > ini")
+        return
+    d = c["fim"] - c["ini"]
+    if not isinstance(c.get("destaques", []), list) or not all(motion._str(x) for x in c.get("destaques", [])):
+        e("destaques precisa ser lista de textos")
+    if "mascara" in c and (not motion._rel_ok(c["mascara"]) or motion._dentro(proj, c["mascara"]) is None):
+        e("mascara: arquivo relativo existente no projeto")
+    for n, b in enumerate(c.get("beats") or []):
+        if not isinstance(b, dict) or b.get("faz") not in FAZ:
+            e(f"beat {n}: faz inválido ({'|'.join(FAZ)})")
+            continue
+        faz = b["faz"]
+        if c.get("layout") in LAYOUTS and c["layout"] not in FAZ[faz]:
+            e(f"beat {n}: {faz} só vale nos layouts {FAZ[faz]}, não em {c['layout']}")
+        if not (motion._num(b.get("s")) and b["s"] <= d - dur_beat):
+            e(f"beat {n}: s precisa estar em [0, {d - dur_beat:.2f}] (beat perto do fim da cena)")
+        if faz in ("imagem", "video"):
+            if not motion._rel_ok(b.get("arquivo")) or motion._dentro(proj, b["arquivo"]) is None:
+                e(f"beat {n}: arquivo relativo existente no projeto")
+        if faz == "imagem" and not motion._str(b.get("credito")):
+            e(f"beat {n}: imagem sem credito")
+
+
+def avisos(dados):
+    asp = dados.get("aspecto", "9:16")
+    lim = LIMITE_LAYOUT.get(asp, 6.0)
+    return [f"{c['id']}: layout {c.get('layout')} dura {c['fim'] - c['ini']:.1f}s (> {lim:g}s em {asp})"
+            for c in dados.get("cenas", []) if c["fim"] - c["ini"] > lim]
