@@ -224,3 +224,48 @@ def test_preparar_falado_rejeita_dotdot(tmp_path, cam6s):
         d["cenas"][0]["layout"] = "F"
     with pytest.raises(ValueError):
         _montado(tmp_path, cam6s, extra_beats=False, mut=lambda d: (mut(d), d["cenas"][0]["beats"][0].update(arquivo="../b.mp4")))
+
+
+# ---- kit falado.js (e2e) ----
+import importlib.util
+from pathlib import Path
+
+pw = pytest.mark.skipif(importlib.util.find_spec("playwright") is None, reason="sem playwright")
+
+
+@pw
+def test_falado_e2e_layouts(tmp_path, cam6s):
+    from playwright.sync_api import sync_playwright
+    d = _fal(tmp_path, cam6s)
+    (tmp_path / "cenas.json").write_text(json.dumps(d), encoding="utf-8")
+    r = motion.montar(tmp_path)
+    assert r["ok"], r["erros"]
+    geo = falado.GEOMETRIA["9:16"]
+    cam = lambda lay: {k: geo[lay]["camera"][k] for k in "xywh"}
+    with sync_playwright() as p:
+        b = p.chromium.launch(args=["--allow-file-access-from-files"])
+        try:
+            pg = b.new_page(viewport={"width": 1080, "height": 1920})
+            erros = []
+            pg.on("pageerror", lambda ex: erros.append(str(ex)))
+            pg.goto(Path(r["index"]).resolve().as_uri())
+            pg.wait_for_function("window.__kit !== undefined", timeout=20000)
+            assert pg.evaluate("__kit.erros") == [] and erros == []
+            cx = lambda t: pg.evaluate("t => { __kit.ir(t); return __falado.caixa(t); }", t)
+            assert {k: cx(1.0)[k] for k in "xywh"} == pytest.approx(cam("D"))
+            assert {k: cx(3.6)[k] for k in "xywh"} == pytest.approx(cam("A"))
+            m = cx(3.4)
+            assert geo["D"]["camera"]["y"] < m["y"] < geo["A"]["camera"]["y"]
+            assert geo["A"]["camera"]["h"] < m["h"] < geo["D"]["camera"]["h"]
+            # a caixa do DOM segue o __falado.caixa
+            box = pg.evaluate("(() => { const r = document.getElementById('f-cam').getBoundingClientRect(); return [r.y, r.height]; })()")
+            assert box == pytest.approx([m["y"], m["h"]], abs=1)
+            pg.evaluate("__kit.ir(1.0)")
+            leg = pg.evaluate("""[...document.querySelectorAll('#c01 .f-leg')]
+                .filter(e => getComputedStyle(e).opacity === '1').map(e => e.textContent)""")
+            assert len(leg) == 1 and "muito" in leg[0]
+            assert pg.evaluate("document.querySelectorAll('#c01 .f-leg .f-chave').length") == 1
+            sons = {c["som"] for c in pg.evaluate("__kit.cues")}
+            assert {"whoosh", "pop"} <= sons
+        finally:
+            b.close()
