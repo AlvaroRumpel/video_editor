@@ -172,3 +172,38 @@ tempo inviável (ver Piloto).
 Forma exata do `cenas.json` modo falado; como a câmera é recortada (CSS `object-position`/escala no
 `<video>` vs. pré-recorte ffmpeg); formato da máscara do C (sequência PNG vs. vídeo de matte); nome dos
 cues de SFX; testes no padrão `ui/test_motion.py` (validação) + um golden curto.
+
+## Prova do motor
+
+Gate da Task 1, feito com `hyperframes` 0.8.141 (`npx --no-install hyperframes render`, mesmas variáveis de ambiente de
+`ui/motion.py`, `-q draft --crf 28 --fps 30`). Composição mínima 1080x1920, `data-composition-id="main"`,
+`window.__timelines.main` (GSAP local), 6 s. Fonte: `testsrc2` 1920x1080@30 com relógio e número do quadro no canto superior esquerdo.
+
+**(a) `<video>` sincroniza sozinho: SIM.** `<video class="clip" muted playsinline data-start="0" data-duration="6" data-track-index="50">`
+dentro de uma caixa `overflow:hidden` (GSAP anima `top/left/width/height/borderRadius` da caixa; o vídeo é `width/height:100%`,
+`object-fit:cover; object-position:0 0`). Nenhum pintor escreveu `currentTime`; o motor busca o quadro certo para cada quadro de saída.
+Evidência (quadro de saída n, 0-based, contra o relógio do `testsrc2`):
+
+| n | esperado | observado |
+|---|---|---|
+| 15 | 00:00:00.500, quadro 15 (caixa cheia) | 00:00:00.500, 15 |
+| 75 | 00:00:02.500, quadro 75 (caixa na metade de baixo, y 960..1920) | 00:00:02.500, 75 |
+| 135 | quadro 135 na bolha 360 px | erro médio absoluto contra a fonte reduzida: n=135 -> 11,6; n=134/136 -> 17,5/17,6; n=130/140 -> 17,9/18,4 (mínimo exato em 135; o recorte circular corta o relógio) |
+
+Geometria da caixa conferida: tela cheia em 0 a 2 s; metade de baixo em n=75 (transição 2,00-2,35 s); bolha de 360 px com
+`border-radius:50%` em n=135 (x 360..720, y 1200..1560, centro 540,1380). Desvio de relógio: 0 quadros. Pivô de ponto da fonte
+por `transform` não foi necessário na prova (usei `object-position` fixo); o pré-recorte/`object-position` fica "deixado ao builder".
+
+**(b) webm VP9 com alpha: SIM.** `cutout.webm` de 3 PNGs RGBA sintéticos (círculo opaco em fundo transparente, 540x960, um por
+segundo; o `testsrc2` não tem pessoa, então não usei rembg), `ffmpeg -c:v libvpx-vp9 -pix_fmt yuva420p -auto-alt-ref 0`
+(ffprobe mostra `yuv420p` + tag `alpha_mode=1`, que é como o libvpx guarda o alpha). `<video class="clip" data-start="1" data-duration="3" data-track-index="60">`:
+no n=15 (0,5 s, antes do início) ausente; no n=75 (2,5 s) círculo verde (2º PNG, 1,5 s dentro do clipe) com o fundo azul-escuro da
+composição visível fora da silhueta (alpha real, sem caixa preta); no n=135 (4,5 s, depois do fim em 4 s) ausente. Não precisou de sequência PNG em `<img>`.
+Ressalva: não testei matte real do rembg nem VP9 alpha com cabelo/bordas suaves; a mecânica de alpha está provada.
+
+**(c) Custo de render.** 6 s de vídeo, 180 quadros, `-q draft`, 5 workers, captura por screenshot (GPU):
+duas execuções, 130 s e 224 s de relógio (21,7 e 37,3 s por s de vídeo). A maior parte é fixa: `setup` 1m11s/1m36s; captura
+34 s/62 s (5,7 e 10,4 s por s de vídeo); extração dos quadros do `<video>` 9 s/29 s; encode 9 s/25 s. Variância alta entre execuções
+(máquina com outras cargas); contar ~6-10 s/s só de captura, mais ~1,5 min fixo por render. Um falado de 40 s fica em torno de 5-9 min.
+
+Decisão: Task 5 e Task 6 podem usar `<video>` simples (sem pintor de `currentTime`) e webm VP9 yuva420p para o recorte (C).
