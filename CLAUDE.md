@@ -50,7 +50,7 @@ em vez de sobrescrever o objeto inteiro.
    TODA pergunta ao usuário passa por aqui — nunca só no chat: o usuário
    acompanha e responde pela UI.
    Aprovação com folha visual (b-roll, clipes, conceitos, overlays, tradução): gravar no
-   pedido `"folha": "broll" | "clips" | "conceitos" | "overlays" | "traducao"` junto com a
+   pedido `"folha": "broll" | "clips" | "conceitos" | "overlays" | "traducao" | "layouts"` junto com a
    pergunta (`traducao` leva também `"lang": "<xx>"`) — a UI mostra a aba Aprovação e devolve a resposta no formato
    `ok` + exceções: `ok` = tudo como proposto; `ok b03:2 b05:não` = as
    exceções valem e o resto fica aprovado como proposto (`traducao`: `ok` + linhas
@@ -142,6 +142,8 @@ Footage gerado por IA só via `python ui/ia_video.py` (quadros → folha `broll`
 Shorts: `Formatos/padrao-youtube-shorts.md` (Clip Factory, `ui/clips.py`). Publora
 só como **draft** (`create_post` + upload + `complete_media`); nunca agendar sem
 pedido explícito — Starter limita 3 agendados / 7 dias.
+
+Talking head animado: `Formatos/padrao-falado.md` (`ui/falado.py`, modo `falado` do kit).
 
 Motion de reel/ad: só via `python ui/motion.py` (kit HyperFrames em `motion/`, `cenas.json` por vídeo); cena
 `custom` repetida em 2+ vídeos vira tipo no kit. Upgrade do hyperframes só com `MOTION_GOLDEN=1` passando.

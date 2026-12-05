@@ -346,10 +346,28 @@ def render(proj, rascunho=False):
     return {"ok": True, "video": str(out), "duracao": audio.duracao(out), "avisos": r.get("avisos", [])}
 
 
+def validar(proj):
+    """motion.validar em <proj>/cenas.json + avisos. Devolve (erros, avisos)."""
+    import json
+    from pathlib import Path
+    import motion
+    dados = json.loads((Path(proj) / "cenas.json").read_text(encoding="utf-8"))
+    erros = motion.validar(dados, Path(proj))
+    return erros, ([] if erros else avisos(dados))
+
+
 if __name__ == "__main__":
     import sys
-    if len(sys.argv) < 3 or sys.argv[1] not in ("mascaras", "folha", "render"):
-        sys.exit("uso: python ui/falado.py mascaras|folha|render <proj> [--rascunho]")
+    if len(sys.argv) < 3 or sys.argv[1] not in ("mascaras", "folha", "render", "validar"):
+        sys.exit("uso: python ui/falado.py mascaras|folha|render|validar <proj> [--rascunho]")
+    if sys.argv[1] == "validar":
+        er, av = validar(sys.argv[2])
+        for x in er:
+            print(f"ERRO {x['id']}: {x['motivo']}")
+        for a in av:
+            print(f"AVISO {a}")
+        print("ok" if not er else f"{len(er)} erro(s)")
+        sys.exit(1 if er else 0)
     if sys.argv[1] == "render":
         import json
         print(json.dumps(render(sys.argv[2], "--rascunho" in sys.argv[3:]), ensure_ascii=False))

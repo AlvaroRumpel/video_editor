@@ -447,3 +447,12 @@ def test_render_mux(tmp_path, monkeypatch):
     st = json.loads((tmp_path / "ui" / "state.json").read_text(encoding="utf-8"))
     assert st["aprovacoes"] == {"x": 1} and st["render_s_por_s"] > 0
     assert not list(tmp_path.glob(".final*"))
+
+
+def test_cli_validar(tmp_path, cam6s):
+    d = _fal(tmp_path, cam6s)
+    (tmp_path / "cenas.json").write_text(json.dumps(d))
+    assert falado.validar(tmp_path) == ([], [])
+    d["cenas"][1]["ini"] = 3.0
+    (tmp_path / "cenas.json").write_text(json.dumps(d))
+    assert falado.validar(tmp_path)[0]

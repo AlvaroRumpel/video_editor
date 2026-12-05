@@ -14,7 +14,7 @@ TIPOS = ("broll", "clips", "conceitos", "overlays", "layouts", "traducao")
 X_PADRAO = 636
 ANIMATIC_RE = re.compile(r"animatic-[A-Z]\.png")
 OVERLAY_PNG_RE = re.compile(r"overlays/o\d{2,3}\.png")
-LAYOUT_PNG_RE = re.compile(r"layouts/c\d{2,3}\.png")
+LAYOUT_PNG_RE = re.compile(r"layouts/[ct]\d{2,3}\.png")
 LANG_RE = re.compile(r"[a-z]{2}")
 
 
