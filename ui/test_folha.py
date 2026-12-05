@@ -169,8 +169,22 @@ def test_ler_overlays(proj):
     assert d["overlays"][1]["png"] is None and d["overlays"][2]["png"] is None
 
 
+def test_ler_layouts(proj):
+    (proj / "layouts").mkdir()
+    (proj / "layouts" / "c01.png").write_bytes(b"\x89PNG")
+    _w(proj / "layouts" / "folha.json", {"layouts": [
+        {"id": "c01", "layout": "D", "ini": 0, "fim": 3.4, "texto": "muito rápido", "png": "layouts/c01.png"},
+        {"id": "c02", "layout": "A", "ini": 3.4, "fim": 6, "texto": "fim", "png": "layouts/c02.png"},
+        {"id": "c03", "layout": "B", "ini": 6, "fim": 8, "png": "../x.png", "erro": "boom"}]})
+    d = folha.ler(proj, "layouts")["layouts"]
+    assert d[0] == {"id": "c01", "layout": "D", "ini": 0.0, "fim": 3.4, "texto": "muito rápido",
+                    "png": "layouts/c01.png", "erro": None}
+    assert d[1]["png"] is None and d[2]["png"] is None and d[2]["erro"] == "boom" and d[2]["texto"] == ""
+
+
 @pytest.mark.parametrize("tipo,arq", [("broll", "broll.json"), ("clips", "clips/clips.json"),
-                                      ("conceitos", "conceitos.json"), ("overlays", "overlays/folha.json")])
+                                      ("conceitos", "conceitos.json"), ("overlays", "overlays/folha.json"),
+                                      ("layouts", "layouts/folha.json")])
 def test_ler_ausente_e_invalido(proj, tipo, arq):
     with pytest.raises(ValueError, match="não encontrado"):
         folha.ler(proj, tipo)

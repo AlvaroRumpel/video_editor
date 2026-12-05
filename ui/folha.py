@@ -10,10 +10,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import pipeline  # noqa: E402
 
-TIPOS = ("broll", "clips", "conceitos", "overlays", "traducao")
+TIPOS = ("broll", "clips", "conceitos", "overlays", "layouts", "traducao")
 X_PADRAO = 636
 ANIMATIC_RE = re.compile(r"animatic-[A-Z]\.png")
 OVERLAY_PNG_RE = re.compile(r"overlays/o\d{2,3}\.png")
+LAYOUT_PNG_RE = re.compile(r"layouts/c\d{2,3}\.png")
 LANG_RE = re.compile(r"[a-z]{2}")
 
 
@@ -132,6 +133,17 @@ def _overlays_ler(proj: Path) -> dict:
     return {"overlays": out}
 
 
+def _layouts_ler(proj: Path) -> dict:
+    d = _json(proj / "layouts" / "folha.json")
+    out = []
+    for o in _itens(d, "layouts", "folha.json"):
+        png = o.get("png")
+        ok = isinstance(png, str) and LAYOUT_PNG_RE.fullmatch(png) and (proj / png).is_file()
+        out.append({"id": o["id"], "layout": o.get("layout") or "", "ini": _f(o.get("ini")), "fim": _f(o.get("fim")),
+                    "texto": o.get("texto") or "", "png": png if ok else None, "erro": o.get("erro")})
+    return {"layouts": out}
+
+
 def _traducao(proj: Path, lang=None) -> dict:
     import dublagem   # import local: dublagem puxa clips/audio
     dub = proj / "dub"
@@ -172,7 +184,8 @@ def _traducao(proj: Path, lang=None) -> dict:
     return {"lang": lang, "cps": cps, "frases": frases, "textos": textos}
 
 
-LEITORES = {"broll": _broll, "clips": _clips, "conceitos": _conceitos, "overlays": _overlays_ler}
+LEITORES = {"broll": _broll, "clips": _clips, "conceitos": _conceitos, "overlays": _overlays_ler,
+             "layouts": _layouts_ler}
 
 
 def ler(proj: Path, tipo: str, lang=None) -> dict:

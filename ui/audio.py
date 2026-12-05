@@ -28,7 +28,7 @@ SONS = {
     "morse": "sine=f=820:d=1.2,volume=0.35,apulsator=mode=square:hz=6:amount=1,afade=t=out:st=1.0:d=0.2",
     "clarao": "anoisesrc=d=0.5:c=white:a=0.4,highpass=f=4000,afade=t=in:d=0.05,afade=t=out:st=0.1:d=0.4",
 }
-ALIASES = {"tick": "tique", "rise": "whoosh", "whoosh-reveal": "whoosh", "pop-dourado": "ping",
+ALIASES = {"tick": "tique", "rise": "whoosh", "whoosh-reveal": "whoosh", "pop-dourado": "ping", "pop": "ping",
            "click-pill": "maquina", "sting-endcard": "impacto"}   # cues dos tipos antigos do kit
 
 

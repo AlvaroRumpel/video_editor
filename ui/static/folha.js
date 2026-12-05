@@ -317,6 +317,43 @@ FOLHA_TIPOS.overlays = {
   })),
 };
 
+// ---- layouts (falado): um quadro por trecho, letra do layout + pedido livre ----
+FOLHA_TIPOS.layouts = {
+  sel: d => ({ c: Object.fromEntries(d.layouts.map(c => [c.id, { layout: c.layout, texto: '' }])) }),
+  html: d => (d.layouts.length ? `<div class="fl-grade">${d.layouts.map(c => `<div class="fl-ov fl-lay" data-c="${escapeHtml(c.id)}">
+        ${c.png ? `<img alt="" src="${midia(c.png)}" onerror="this.classList.add('fl-falta')">`
+                : `<div class="fl-falta fl-ovph">${escapeHtml(c.erro || 'sem frame')}</div>`}
+        <div class="mono dim">${escapeHtml(c.id)} · ${escapeHtml(c.layout)} · ${fmtMSS(c.ini)}</div>
+        <div class="fl-arq dim">${escapeHtml(c.texto)}</div>
+        <select class="fl-lsel">${'ABCDEF'.split('').map(l => `<option>${l}</option>`).join('')}</select>
+        <input type="text" class="fl-otexto" placeholder="pedir mudança...">
+      </div>`).join('')}</div>` : '<div class="dim">nenhuma cena</div>'),
+  marca: (box, d, s) => box.querySelectorAll('.fl-lay').forEach(k => {
+    const x = s.c[k.dataset.c];
+    const l = k.querySelector('.fl-lsel');
+    if (l.value !== x.layout) l.value = x.layout;
+    const t = k.querySelector('.fl-otexto');
+    if (t.value !== x.texto) t.value = x.texto;
+  }),
+  clique: () => false,
+  entrada: (e, d, s) => {
+    const k = e.target.closest('.fl-lay');
+    if (!k) return false;
+    const x = s.c[k.dataset.c];
+    if (e.target.classList.contains('fl-lsel')) x.layout = e.target.value;
+    else if (e.target.classList.contains('fl-otexto')) x.texto = e.target.value;
+    else return false;
+    return true;
+  },
+  resposta: (d, s) => okMais(d.layouts.flatMap(c => {
+    const x = s.c[c.id];
+    const r = [];
+    if (x.layout !== c.layout) r.push(`${c.id}:${x.layout}`);
+    if (x.texto.trim()) r.push(`${c.id}: ${x.texto.trim()}`);
+    return r;
+  })),
+};
+
 // ---- tradução (dublagem): fala + textos na tela, edição inline ----
 FOLHA_TIPOS.traducao = {
   sel: d => ({ t: Object.fromEntries(d.frases.concat(d.textos).map(x => [x.id, x.trad || ''])) }),

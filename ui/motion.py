@@ -16,6 +16,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+import falado  # noqa: E402
 import pipeline  # noqa: E402
 
 ROOT = pipeline.ROOT
@@ -26,7 +27,7 @@ ASPECTOS = {"9:16": {"w": 1080, "h": 1920, "safe": (80, 180, 1000, 1660)},   # s
 W, H = ASPECTOS["9:16"]["w"], ASPECTOS["9:16"]["h"]
 SAFE = ASPECTOS["9:16"]["safe"]
 
-TIPOS = ("frase", "numero", "lista", "tela", "endcard", "custom", "doc", "vinheta", "telafinal")
+TIPOS = ("frase", "numero", "lista", "tela", "endcard", "custom", "doc", "vinheta", "telafinal", "falado")
 FUNDOS = ("claro", "escuro", "marca")
 ESTILOS = ("display", "punch", "corpo", "mono")
 ANIMS = ("palavras", "letras", "mascara", "fade")
@@ -43,7 +44,7 @@ ID_RE = re.compile(r"c[0-9]{2,}")
 MARCA_RE = re.compile(r"[a-z0-9-]+")
 FUNDO_PADRAO = {"frase": "claro", "numero": "claro", "lista": "claro", "tela": "claro",
                 "endcard": "marca", "custom": "claro",
-                "doc": "escuro", "vinheta": "escuro", "telafinal": "escuro"}
+                "doc": "escuro", "vinheta": "escuro", "telafinal": "escuro", "falado": "escuro"}
 TEMA_CHAVES = (
     "cores.tinta", "cores.acento", "cores.sobre", "cores.marca_texto", "cores.risco", "cores.manchas",
     "cores.fundo.claro", "cores.fundo.escuro", "cores.fundo.marca",
@@ -202,7 +203,7 @@ def _v_telafinal(c, proj, e):
         e("textos precisa de prox, inscreva e video (texto)")
 
 
-VALIDA_TIPO = {"doc": _v_doc, "vinheta": _v_vinheta, "telafinal": _v_telafinal, "frase": _v_frase, "numero": _v_numero, "lista": _v_lista, "tela": _v_tela,
+VALIDA_TIPO = {"falado": falado.validar_cena, "doc": _v_doc, "vinheta": _v_vinheta, "telafinal": _v_telafinal, "frase": _v_frase, "numero": _v_numero, "lista": _v_lista, "tela": _v_tela,
                "endcard": _v_endcard, "custom": _v_custom}
 
 def validar(dados, proj: Path, lang: str | None = None) -> list[dict]:
@@ -215,8 +216,8 @@ def validar(dados, proj: Path, lang: str | None = None) -> list[dict]:
 
     if dados.get("aspecto", "9:16") not in ASPECTOS:
         e("raiz", f"aspecto inválido: {dados.get('aspecto')!r} (9:16 ou 16:9)")
-    if dados.get("modo") not in (None, "doc"):
-        e("raiz", f"modo inválido: {dados.get('modo')!r} (doc)")
+    if dados.get("modo") not in (None, "doc", "falado"):
+        e("raiz", f"modo inválido: {dados.get('modo')!r} (doc ou falado)")
     if dados.get("modo") == "doc":
         usa_mapa = any(isinstance(c, dict) and isinstance(c.get("palco"), dict) and c["palco"].get("tipo") == "mapa"
                        for c in dados.get("cenas") or [])
@@ -230,6 +231,8 @@ def validar(dados, proj: Path, lang: str | None = None) -> list[dict]:
     if not isinstance(cenas, list) or not cenas:
         e("raiz", "cenas vazio")
         return erros
+    if dados.get("modo") == "falado":
+        falado.validar_raiz(dados, proj, e)
     vistos = set()
     for n, c in enumerate(cenas):
         if not isinstance(c, dict):
@@ -245,6 +248,9 @@ def validar(dados, proj: Path, lang: str | None = None) -> list[dict]:
         tipo = c.get("tipo")
         if tipo not in TIPOS:
             e(i, f"tipo desconhecido: {tipo!r}")
+            continue
+        if (tipo == "falado") != (dados.get("modo") == "falado"):
+            e(i, "tipo falado só vale com modo falado (e modo falado só aceita tipo falado)")
             continue
         if "fundo" in c and c["fundo"] not in FUNDOS:
             e(i, f"fundo inválido: {c['fundo']!r}")
@@ -280,12 +286,17 @@ def resolver(dados: dict, tema: dict, proj: Path, lang: str | None = None) -> di
     d = copy.deepcopy(dados)
     d.setdefault("aspecto", "9:16")
     cenas = d["cenas"]
+    if d.get("modo") == "falado":
+        pal = json.loads(_dentro(proj, d["palavras"]).read_text(encoding="utf-8"))
+        fonte = d["fonte"] = list(falado._fonte(proj, d["camera"])[:2])
     for n, c in enumerate(cenas):
         t = c["tipo"]
         c.setdefault("fundo", FUNDO_PADRAO[t])
-        c.setdefault("fixos", t != "endcard")
+        c.setdefault("fixos", t not in ("endcard", "falado"))
         cor = "tinta" if c["fundo"] == "claro" else "sobre"
-        if n < len(cenas) - 1:
+        if t == "falado":
+            c["saida"] = None
+        elif n < len(cenas) - 1:
             s = c.get("saida") or tema["transicao_padrao"]
             c["saida"] = {"transicao": s["transicao"], "dur": _quadro(s["dur"])}
         else:
@@ -311,6 +322,13 @@ def resolver(dados: dict, tema: dict, proj: Path, lang: str | None = None) -> di
             c.setdefault("label", "")
             c.setdefault("kenburns", not c["video"])
             c.setdefault("dur", _duracao(p) if c["video"] else 3.0)
+        elif t == "falado":
+            c["dur"] = round(c["fim"] - c["ini"], 3)
+            c["legendas"] = falado.legendas(pal, c["ini"], c["fim"], c.get("destaques", []))
+            g = falado.GEOMETRIA[d["aspecto"]][c["layout"]]
+            c["camera_px"] = falado.cobrir(g["camera"], fonte, d["camera"]["rosto"], g["rosto"], g["zoom"])
+            if c["layout"] != "C":
+                c.pop("mascara", None)          # máscara só recorta a pessoa em tela cheia (falado.avisos avisa)
         elif t == "endcard":
             for k in ("cta", "tagline", "url"):
                 c.setdefault(k, tema["endcard"][k])
@@ -358,8 +376,8 @@ HTML = """<!doctype html>
 <body>
 <div id="root" data-composition-id="main" data-start="0" data-duration="{dur}" data-width="{w}" data-height="{h}" data-fps="30">
 {cenas}
-<canvas id="k-brilho" class="clip" width="{w}" height="{h}" data-start="0" data-duration="{dur}" data-track-index="900"></canvas>
-<div id="k-fixos" class="clip" data-start="0" data-duration="{dur}" data-track-index="901"><div id="k-grao"></div><div id="k-wm-claro" class="k-wordmark"></div><div id="k-wm-escuro" class="k-wordmark"></div><div id="k-barra"></div></div>
+<canvas id="k-brilho" class="clip" width="{w}" height="{h}" data-start="0" data-duration="{dur}" data-track-index="{tb}"></canvas>
+<div id="k-fixos" class="clip" data-start="0" data-duration="{dur}" data-track-index="{tf}"><div id="k-grao"></div><div id="k-wm-claro" class="k-wordmark"></div><div id="k-wm-escuro" class="k-wordmark"></div><div id="k-barra"></div></div>
 </div>
 <script>window.__KIT_DADOS = {dados};</script>
 <script>KIT.montar();</script>
@@ -398,6 +416,8 @@ def _attrs(t: dict, track: int) -> str:
 
 def _tem_acoes_js(d: dict) -> str:
     """<script> extra do kit para o modo doc: doc.js sempre; acoes.js com `acao`; icones.js com `detalhe`/`tema`; temas.js com `tema`."""
+    if d.get("modo") == "falado":
+        return "\n" + '<script src="kit/falado.js"></script>'
     if d.get("modo") != "doc":
         return ""
     s = "\n" + '<script src="kit/doc.js"></script>'
@@ -415,6 +435,11 @@ def _html(d: dict, tema: dict, customs: dict, tempos: dict | None) -> str:
     por_id = {c["id"]: c for c in (tempos or {}).get("cenas", [])}
     total = (tempos or {}).get("duracao", 1)
     partes = []
+    n = len(d["cenas"])                        # tracks: cenas 0..n-1, câmera n, extras do falado n+1...
+    if d.get("modo") == "falado":
+        partes.append('<div id="f-cam"><video id="f-cam-v" class="clip" src="midia/camera.mp4" muted playsinline '
+                      f'data-start="0" data-duration="{total:.3f}" data-track-index="{n}"></video></div>')
+    trk = n + 1
     for i, c in enumerate(d["cenas"]):
         t = por_id.get(c["id"], {"ini": 0, "dur": 1})
         inner = '<div class="k-conteudo"></div>'
@@ -427,12 +452,27 @@ def _html(d: dict, tema: dict, customs: dict, tempos: dict | None) -> str:
         elif c["tipo"] == "custom":
             inner += f'<script>KIT._cena="{c["id"]}"</script>' + customs[c["id"]]
         partes.append(f'<div id="{c["id"]}" class="clip cena" {_attrs(t, i)}>{inner}</div>')
+        if c["tipo"] == "falado":
+            fim = t["ini"] + t["dur"]
+            if c.get("mascara"):
+                partes.append(f'<video id="f-m-{c["id"]}" class="clip" src="{c["mascara"]}" muted playsinline '
+                              f'{_attrs(t, trk)}></video>')
+                trk += 1
+            for n, b in enumerate(c.get("beats", [])):
+                if b["faz"] == "video":
+                    ini = t["ini"] + b["s"]
+                    partes.append(f'<video id="f-b-{c["id"]}-{n}" class="clip" src="{b["arquivo"]}" muted playsinline '
+                                  f'{_attrs({"ini": ini, "dur": fim - ini}, trk)}></video>')
+                    trk += 1
     cenas_js = [{k: v for k, v in c.items() if not k.startswith("_")} for c in d["cenas"]]
     a = ASPECTOS[d["aspecto"]]
     dados = json.dumps({"tema": _tema_js(tema), "cenas": cenas_js, "largura": a["w"], "altura": a["h"],
-                        "mapa": d.get("mapa"), "atores": d.get("atores")}, ensure_ascii=False).replace("</", "<\\/")
+                        "mapa": d.get("mapa"), "atores": d.get("atores"),
+                        **({"falado": {"geometria": falado.GEOMETRIA[d["aspecto"]], "fonte": d["fonte"], "safe": list(a["safe"])}}
+                           if d.get("modo") == "falado" else {})}, ensure_ascii=False).replace("</", "<\\/")
     extra = _tem_acoes_js(d)
-    return HTML.format(css=_css_vars(tema), dur=f"{total:.3f}", cenas="\n".join(partes), dados=dados,
+    fixo = max(900, trk)                       # brilho e fixos depois de qualquer track de cena/extra
+    return HTML.format(css=_css_vars(tema), dur=f"{total:.3f}", cenas="\n".join(partes), dados=dados, tb=fixo, tf=fixo + 1,
                        w=a["w"], h=a["h"], asp=d["aspecto"], res="landscape" if a["w"] > a["h"] else "portrait",
                        extra=extra)
 
@@ -458,6 +498,17 @@ def _preparar(comp: Path, proj: Path, d: dict, tema: dict, motion_dir: Path) -> 
             c["_ext"] = src.suffix.lower()
             (comp / "midia").mkdir(exist_ok=True)
             shutil.copy2(src, comp / "midia" / f"{c['id']}{c['_ext']}")
+    if d.get("modo") == "falado":   # câmera, beats imagem/vídeo e máscaras
+        (comp / "midia").mkdir(exist_ok=True)
+        shutil.copy2(_dentro(proj, d["camera"]["arquivo"]), comp / "midia" / "camera.mp4")
+        rels = {b["arquivo"] for c in d["cenas"] for b in c.get("beats", []) if b["faz"] in ("imagem", "video")}
+        rels |= {c["mascara"] for c in d["cenas"] if c.get("mascara")}
+        for rel in rels:
+            dst = comp / rel
+            if not _rel_ok(rel) or not dst.resolve().is_relative_to(comp.resolve()):
+                raise ValueError(f"caminho fora da composição: {rel!r}")
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(_dentro(proj, rel), dst)
     if d.get("modo") == "doc":   # mapa, palcos e insertos: copiados no mesmo caminho relativo
         rels = {d["mapa"]["arquivo"]} if d.get("mapa") else set()
         for c in d["cenas"]:
@@ -551,9 +602,15 @@ def _fontes(proj: Path, cj: Path, motion_dir: Path) -> list[Path]:
     if isinstance(d, dict):
         if isinstance(d.get("marca"), str):
             fs.append(motion_dir / "temas" / f"{d['marca']}.json")
+        if isinstance(d.get("camera"), dict) and isinstance(d["camera"].get("arquivo"), str):   # falado
+            fs.append(proj / d["camera"]["arquivo"])
+        if isinstance(d.get("palavras"), str):
+            fs.append(proj / d["palavras"])
         for c in d.get("cenas") if isinstance(d.get("cenas"), list) else []:
             if isinstance(c, dict):
-                fs += [proj / c[k] for k in ("arquivo", "html") if isinstance(c.get(k), str)]
+                fs += [proj / c[k] for k in ("arquivo", "html", "mascara") if isinstance(c.get(k), str)]
+                fs += [proj / b["arquivo"] for b in c.get("beats") or []
+                       if isinstance(b, dict) and b.get("faz") in ("imagem", "video") and isinstance(b.get("arquivo"), str)]
     return fs
 
 

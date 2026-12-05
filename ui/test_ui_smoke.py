@@ -439,6 +439,25 @@ def test_folha_overlays(page, ui_url, fake_root):
     assert _queue(proj)[0]["reply"] == "ok o01:não o03: cor âmbar"
 
 
+def test_folha_layouts(page, ui_url, fake_root):
+    proj = fake_root / "edit-fake"
+    (proj / "layouts").mkdir()
+    (proj / "layouts" / "c01.png").write_bytes(b"\x89PNG")
+    (proj / "layouts" / "folha.json").write_text(json.dumps({"layouts": [
+        {"id": "c01", "layout": "D", "ini": 0, "fim": 3, "texto": "muito rápido", "png": "layouts/c01.png"},
+        {"id": "c02", "layout": "A", "ini": 3, "fim": 6, "texto": "fim", "png": None, "erro": "falhou"}]}), encoding="utf-8")
+    _pedido_folha(proj, "layouts")
+    page.goto(ui_url + "/#/p/edit-fake/aprovacao", wait_until="domcontentloaded")
+    page.wait_for_selector(".fl-lay")
+    assert page.locator("#fl-resp").inner_text() == "ok"
+    page.select_option(".fl-lay[data-c=c01] .fl-lsel", "F")
+    page.fill(".fl-lay[data-c=c02] .fl-otexto", "mais perto")
+    assert page.locator("#fl-resp").inner_text() == "ok c01:F c02: mais perto"
+    page.click("#fl-enviar")
+    page.wait_for_function("document.body.dataset.tab === 'board'")
+    assert _queue(proj)[0]["reply"] == "ok c01:F c02: mais perto"
+
+
 def _decisao_raw(proj, ts, assunto, escolha, **kw):
     with (proj / "ui" / "eventos.jsonl").open("a", encoding="utf-8") as f:
         f.write(json.dumps({"ts": ts, "tipo": "decisao", "assunto": assunto, "escolha": escolha, **kw},

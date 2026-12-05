@@ -540,7 +540,8 @@ def test_folha_route_erros(client):
 
 @pytest.mark.parametrize("nome,tipo", [("broll/cand/pexels-1.mp4", "video/mp4"),
                                        ("broll/cand/unsplash-2.jpg", "image/jpeg"),
-                                       ("overlays/o01.png", "image/png")])
+                                       ("overlays/o01.png", "image/png"),
+                                       ("layouts/c01.png", "image/png")])
 def test_file_midia(client, fake_root, nome, tipo):
     p = fake_root / "edit-fake" / nome
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -558,7 +559,8 @@ def test_file_midia_range(client, fake_root):
 
 
 @pytest.mark.parametrize("nome", ["broll/cand/../../x.mp4", "broll/cand/a.exe", "overlays/x.png",
-                                  "overlays/../broll/sheet.png", "broll/cand/sub/a.mp4"])
+                                  "overlays/../broll/sheet.png", "broll/cand/sub/a.mp4",
+                                  "layouts/../x.png", "layouts/x.png"])
 def test_file_midia_traversal(client, nome):
     assert client.get("/api/file", params={"id": "edit-fake", "name": nome}).status_code == 400
 
