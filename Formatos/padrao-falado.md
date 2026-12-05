@@ -61,7 +61,9 @@ Cada etapa: `eventos.py etapa <proj> <id> inicio` e `fim --nota` (ver "Etapas" d
 3. **cortes** — regras de corte de fala do longo §2 (silêncio, hesitação, falsa partida; borda sempre
    em limite de palavra; `verify_text.py` antes de renderizar), **sem punch-in** (§4 não entra: o
    zoom vem dos layouts), grade e loudnorm aqui. Saída: `<proj>/corte.mp4` (= `camera.arquivo`, sem
-   overlay nem legenda) e o relógio de tudo que vem depois:
+   overlay nem legenda; o `edl.json` do falado não leva `overlays`):
+   `python video-use/helpers/render.py <proj>/edl.json -o <proj>/corte.mp4 --no-subtitles`
+   (nunca `-o final.mp4`: é a saída do `falado.py render`, que recusa câmera = saída). Depois, o relógio de tudo que vem depois:
    `python ui/clips.py words-out <proj>/edl.json <proj>/transcripts/<fonte>.json <proj>/real_durations.json <proj>/palavras.json`
    (formato `[{"t","e","w"}]` na timeline de saída). `edl.json`, `transcripts/` e `real_durations.json`
    ficam na raiz do projeto, como no longo.
@@ -89,22 +91,30 @@ Cada etapa: `eventos.py etapa <proj> <id> inicio` e `fim --nota` (ver "Etapas" d
    | `imagem` | E | `arquivo`, `credito`, `grifo` `[x,y,w,h]` em frações da imagem |
    | `video` | F | `arquivo`, `moldura` `celular`/`browser` |
 
+   Com cena C: `python ui/falado.py mascaras <proj>` antes de validar (rembg `u2net_human_seg`, grava
+   `mascara` por cena C; o `validar` exige máscara no C com `palavra`). Rodar de novo depois de mudar
+   qualquer C (ini/fim ou layout): só refaz as vencidas. `mascara` que sobrar em cena que deixou de ser C
+   é ignorada (aviso).
    Validar: `python ui/falado.py validar <proj>` (erros com motivo, exit 1; avisos de layout longo
    demais, exit 0). Corrigir até `ok`.
    Folha: `python ui/falado.py folha <proj>` → `layouts/cNN.png` + `layouts/folha.json` (um quadro
    por trecho: id, letra, texto falado). `waiting_reply` com `"folha": "layouts"`: "layouts: N
    trechos — aprove na aba Aprovação" (+ `espera` da etapa). Resposta `ok` + exceções: `c07:B` troca o
-   layout, `c03:não` = sem gráfico (vira D); aplicar, re-`validar`, re-`folha` só se algo mudou.
+   layout, `c03:não` = sem gráfico (vira D; a folha não tem botão de veto, chega como texto livre
+   `c03: não`); aplicar, re-`mascaras` se mexeu em C, re-`validar`, re-`folha` só se algo mudou.
    Layout polêmico ou recorte escolhido entre alternativas reais:
    `python ui/eventos.py decisao <proj> outro "c07 em B" --etapa layouts --alt "c07 em A" --motivo "layout: ..."`.
 5. **producao** — insumos por layout, tudo local:
-   - E: print da manchete via `python ui/pesquisa.py snapshot <pesquisa.md> <proj>/fontes`; crédito
+   - E: `python ui/pesquisa.py snapshot <pesquisa.md> <proj>/fontes` guarda a página (.html, registro do
+     `[F#]`); a imagem do beat é um PNG da matéria pelo Edge headless (mesmo estilo da "Landing page" do longo §5):
+     `msedge --headless=new --window-size=1440,2200 --screenshot=<proj>/fontes/eNN.png <url>` (recortar se
+     precisar). `imagem` só aceita .png/.jpg/.jpeg e `video` só .mp4/.webm (o `validar` barra). Crédito
      visível = veículo + data; o fato dito leva `[F#]` oficial/doutrina em `pesquisa.md` (regra de Fontes).
    - F: gravação de tela que ele fornece (em `<proj>/`), ou tela recriada em CSS (regra "B-roll de app" do longo).
-   - C: `python ui/falado.py mascaras <proj>` (rembg `u2net_human_seg`, grava `mascara` por cena C).
+   - C: máscaras já feitas no passo 4 (re-rodar `mascaras` se o corte mudou: refaz só as vencidas).
    - B: gráficos do kit (beats da tabela). B-roll de terceiros só via `ui/stock.py`/`ia_video.py` (longo §5.1, §5.1.1).
 6. **render** — `python ui/motion.py montar <proj>` (valida, mede, grava `cues.json`), depois
-   `python ui/falado.py render <proj> --rascunho` (preview; progresso em `state.json`) e, aprovado,
+   `python ui/falado.py render <proj> --rascunho` (preview em `final_rascunho.mp4`; progresso em `state.json`) e, aprovado,
    `python ui/falado.py render <proj>` → `final.mp4`: áudio do `corte.mp4` + SFX dos cues a −18 dB +
    loudnorm −14. `state.json.render_s_por_s` registra o custo (piloto: se um longo de 10 min passar
    de ~1 h, avisar o usuário; plano B é a híbrida com `render.py`).
