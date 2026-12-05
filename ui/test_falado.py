@@ -54,3 +54,12 @@ def test_legendas_agrupa_e_destaca():
     assert g[-1]["t1"] == 5
     g = falado.legendas([{"t": 0, "e": 0.2, "w": "a"}, {"t": 0.7, "e": 0.9, "w": "b"}], 0, 2, [])
     assert len(g) == 2
+
+
+def test_legendas_com_ini_absoluto():
+    P = lambda t, w: {"t": t, "e": t + 0.2, "w": w}
+    pal = [P(1, "fora"), P(5, "a"), P(5.3, 'b."'), P(5.6, "c"), P(5.9, ""), P(9, "depois")]
+    g = falado.legendas(pal, 5, 8, [])
+    assert [x["t0"] for x in g] == [5, 5.6]
+    assert g[0]["t1"] == 5.6 and g[-1]["t1"] == 8
+    assert [p["w"] for x in g for p in x["pal"]] == ["a", 'b."', "c", ""]

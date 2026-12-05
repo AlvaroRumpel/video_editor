@@ -61,14 +61,14 @@ def legendas(palavras, ini, fim, destaques, max_pal=3, pausa=0.35):
     for p in palavras:
         if p["t"] < ini or p["t"] >= fim:
             continue
-        if atual and (len(atual) >= max_pal or p["t"] - ant["e"] > pausa or ant["w"][-1:] in ".!?,"):
+        if atual and (len(atual) >= max_pal or p["t"] - ant["e"] > pausa or ant["w"].rstrip("\"')]”’»").endswith((".", "!", "?", ",", "…"))):
             grupos.append(atual)
             atual = []
-        atual.append({"w": p["w"], "t": round(p["t"] - ini, 3), "chave": norm(p["w"]) in dest})
+        atual.append({"w": p["w"], "t": p["t"], "chave": norm(p["w"]) in dest})
         ant = p
     if atual:
         grupos.append(atual)
     out = [{"t0": g[0]["t"], "pal": g} for g in grupos]
     for i, g in enumerate(out):
-        g["t1"] = out[i + 1]["t0"] if i + 1 < len(out) else fim - ini
+        g["t1"] = out[i + 1]["t0"] if i + 1 < len(out) else fim
     return out
