@@ -1,4 +1,5 @@
 """Modo falado: geometria dos layouts, enquadramento do rosto e legendas por grupo."""
+import math
 import unicodedata
 
 LAYOUTS = ("A", "B", "C", "D", "E", "F")
@@ -27,8 +28,8 @@ GEOMETRIA = {
     "9:16": _aspecto((0, 920, 1080, 1000), (680, 1290, 340, 340, 170), (80, 1460, 920, 180),
                      (80, 1480, 560, 180), (80, 1460, 920, 180), (0, 0, 1080, 1920), (0.5, 0.38),
                      (30, 30, 1020, 860)),
-    "16:9": _aspecto((1180, 0, 740, 1080), (1560, 700, 320, 320, 160), (1200, 800, 700, 180),
-                     (120, 860, 1360, 160), (240, 840, 1440, 180), (0, 0, 1920, 1080), (0.5, 0.38),
+    "16:9": _aspecto((1180, 0, 740, 1080), (1560, 700, 320, 320, 160), (1200, 800, 600, 180),
+                     (120, 840, 1360, 160), (240, 820, 1440, 180), (0, 0, 1920, 1080), (0.5, 0.38),
                      (40, 40, 1100, 1000)),
 }
 
@@ -155,6 +156,51 @@ def validar_cena(c, proj, e, dur_beat=0.8):
                 e(f"beat {n}: arquivo relativo existente no projeto")
         if faz == "imagem" and not motion._str(b.get("credito")):
             e(f"beat {n}: imagem sem credito")
+        for m in _campos(b):
+            e(f"beat {n} ({faz}): {m}")
+
+
+def _campos(b):
+    """Campos que o falado.js lê de cada beat; devolve os motivos de erro."""
+    import motion
+    faz, out = b["faz"], []
+    txt = lambda v: isinstance(v, str)
+    lista_txt = lambda v: isinstance(v, list) and v and all(motion._str(x) for x in v)
+    if "label" in b and not txt(b["label"]):
+        out.append("label precisa ser texto")
+    if faz in ("titulo", "chip", "palavra") and not motion._str(b.get("texto")):
+        out.append("texto obrigatório")
+    elif faz == "numero":
+        if not motion._num(b.get("ate"), -math.inf):
+            out.append("ate precisa ser número")
+        if "de" in b and not motion._num(b["de"], -math.inf):
+            out.append("de precisa ser número")
+        if not all(txt(b.get(k, "")) for k in ("prefixo", "sufixo")):
+            out.append("prefixo/sufixo precisam ser texto")
+    elif faz == "barras":
+        its = b.get("itens")
+        if not (isinstance(its, list) and 1 <= len(its) <= 4):
+            out.append("itens precisa ser lista de 1 a 4 barras")
+        elif not all(isinstance(i, dict) and motion._str(i.get("rotulo")) and motion._num(i.get("valor"))
+                     and isinstance(i.get("destaque", False), bool) for i in its):
+            out.append("cada barra precisa de {rotulo, valor >= 0, destaque?: bool}")
+    elif faz == "fluxo":
+        cx = b.get("caixas")
+        if not lista_txt(cx):
+            out.append("caixas precisa ser lista de textos")
+        elif "destaque" in b and not (b["destaque"] in cx or (isinstance(b["destaque"], int) and not isinstance(b["destaque"], bool)
+                                                              and 0 <= b["destaque"] < len(cx))):
+            out.append("destaque precisa ser uma das caixas ou índice válido")
+    elif faz == "lista" and not lista_txt(b.get("itens")):
+        out.append("itens precisa ser lista de textos")
+    elif faz == "imagem" and "grifo" in b:
+        g = b["grifo"]
+        if not (isinstance(g, list) and len(g) == 4 and all(motion._num(v) and v <= 1 for v in g)
+                and g[0] + g[2] <= 1 and g[1] + g[3] <= 1 and g[2] > 0 and g[3] > 0):
+            out.append("grifo precisa ser [x, y, w, h] em frações (0 a 1) dentro da imagem")
+    elif faz == "video" and b.get("moldura", "celular") not in ("celular", "browser"):
+        out.append("moldura precisa ser celular ou browser")
+    return out
 
 
 def avisos(dados):

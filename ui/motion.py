@@ -465,7 +465,7 @@ def _html(d: dict, tema: dict, customs: dict, tempos: dict | None) -> str:
     a = ASPECTOS[d["aspecto"]]
     dados = json.dumps({"tema": _tema_js(tema), "cenas": cenas_js, "largura": a["w"], "altura": a["h"],
                         "mapa": d.get("mapa"), "atores": d.get("atores"),
-                        **({"falado": {"geometria": falado.GEOMETRIA[d["aspecto"]], "fonte": d["fonte"]}}
+                        **({"falado": {"geometria": falado.GEOMETRIA[d["aspecto"]], "fonte": d["fonte"], "safe": list(a["safe"])}}
                            if d.get("modo") == "falado" else {})}, ensure_ascii=False).replace("</", "<\\/")
     extra = _tem_acoes_js(d)
     return HTML.format(css=_css_vars(tema), dur=f"{total:.3f}", cenas="\n".join(partes), dados=dados,

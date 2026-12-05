@@ -203,7 +203,7 @@ def test_html_e_preparar_falado(tmp_path, cam6s):
     r, tema, comp, html = _montado(tmp_path, cam6s)
     assert re.search(r'<div id="f-cam"><video id="f-cam-v" class="clip" src="midia/camera.mp4"[^>]*data-duration="6.000"', html)
     dados = json.loads(re.search(r"__KIT_DADOS = (.*?);</script>", html).group(1))
-    assert set(dados["falado"]) == {"geometria", "fonte"} and dados["falado"]["fonte"] == [1920, 1080]
+    assert set(dados["falado"]) == {"geometria", "fonte", "safe"} and dados["falado"]["safe"] == [80, 180, 1000, 1660] and dados["falado"]["fonte"] == [1920, 1080]
     assert html.count('src="kit/falado.js"') == 1
     tracks = re.findall(r'data-track-index="(\d+)"', html)
     assert len(tracks) == len(set(tracks))
@@ -267,5 +267,98 @@ def test_falado_e2e_layouts(tmp_path, cam6s):
             assert pg.evaluate("document.querySelectorAll('#c01 .f-leg .f-chave').length") == 1
             sons = {c["som"] for c in pg.evaluate("__kit.cues")}
             assert {"whoosh", "pop"} <= sons
+        finally:
+            b.close()
+
+
+def test_legenda_dentro_da_safe_area():
+    for asp, lays in falado.GEOMETRIA.items():
+        x0, y0, x1, y1 = motion.ASPECTOS[asp]["safe"]
+        for lay, g in lays.items():
+            L = g["legenda"]
+            assert x0 <= L["x"] and L["x"] + L["w"] <= x1 and y0 <= L["y"] and L["y"] + L["h"] <= y1, (asp, lay)
+
+
+BEAT_RUIM = [
+    ("A", {"faz": "titulo"}, "texto"),
+    ("A", {"faz": "titulo", "texto": "x", "label": 3}, "label"),
+    ("A", {"faz": "numero"}, "ate"),
+    ("A", {"faz": "numero", "ate": 5, "de": "1"}, "de"),
+    ("A", {"faz": "numero", "ate": 5, "sufixo": 2}, "sufixo"),
+    ("B", {"faz": "barras", "itens": []}, "itens"),
+    ("B", {"faz": "barras", "itens": [{"rotulo": "a", "valor": 1}] * 5}, "itens"),
+    ("B", {"faz": "barras", "itens": [{"rotulo": "a", "valor": -1}]}, "barra"),
+    ("B", {"faz": "barras", "itens": [{"valor": 1}]}, "barra"),
+    ("B", {"faz": "fluxo", "caixas": []}, "caixas"),
+    ("B", {"faz": "fluxo", "caixas": ["a", "b"], "destaque": "c"}, "destaque"),
+    ("B", {"faz": "fluxo", "caixas": ["a", "b"], "destaque": 2}, "destaque"),
+    ("B", {"faz": "lista", "itens": "a"}, "itens"),
+    ("D", {"faz": "chip", "texto": ""}, "texto"),
+    ("C", {"faz": "palavra"}, "texto"),
+    ("E", {"faz": "imagem", "arquivo": "corte.mp4", "credito": "AP", "grifo": [0.5, 0.1, 0.6, 0.1]}, "grifo"),
+    ("E", {"faz": "imagem", "arquivo": "corte.mp4", "credito": "AP", "grifo": [0.1, 0.1]}, "grifo"),
+    ("F", {"faz": "video", "arquivo": "corte.mp4", "moldura": "tv"}, "moldura"),
+]
+
+
+@pytest.mark.parametrize("lay,beat,palavra", BEAT_RUIM)
+def test_falado_campos_do_beat(tmp_path, cam6s, lay, beat, palavra):
+    d = _fal(tmp_path, cam6s, lambda d: d["cenas"][1].update(layout=lay, beats=[{"s": 0.5, **beat}]))
+    assert palavra in _motivos(d, tmp_path)
+
+
+BEAT_BOM = [("A", {"faz": "titulo", "texto": "x", "label": "y"}), ("A", {"faz": "numero", "ate": -3, "de": 2, "prefixo": ""}),
+            ("B", {"faz": "barras", "itens": [{"rotulo": "a", "valor": 0, "destaque": True}]}),
+            ("B", {"faz": "fluxo", "caixas": ["a", "b"], "destaque": 1}), ("B", {"faz": "lista", "itens": ["a"]}),
+            ("D", {"faz": "chip", "texto": "x"}), ("C", {"faz": "palavra", "texto": "x"}),
+            ("E", {"faz": "imagem", "arquivo": "corte.mp4", "credito": "AP", "grifo": [0.2, 0.1, 0.8, 0.9]}),
+            ("F", {"faz": "video", "arquivo": "corte.mp4", "moldura": "browser"})]
+
+
+@pytest.mark.parametrize("lay,beat", BEAT_BOM)
+def test_falado_campos_do_beat_ok(tmp_path, cam6s, lay, beat):
+    d = _fal(tmp_path, cam6s, lambda d: d["cenas"][1].update(layout=lay, beats=[{"s": 0.5, **beat}]))
+    assert motion.validar(d, tmp_path) == []
+
+
+@pw
+def test_falado_e2e_todos_os_beats(tmp_path, cam6s):
+    """Uma cena por faz (painel entra/sai, C com máscara webm): montar ok e sem erro do kit."""
+    for f in ("corte.mp4",):
+        shutil.copy(cam6s / f, tmp_path / f)
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1200x700", "-frames:v", "1",
+                    str(tmp_path / "print.png")], check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=black@0.0:s=1920x1080:r=30:d=1,format=yuva420p",
+                    "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", "-auto-alt-ref", "0", str(tmp_path / "mask.webm")], check=True)
+    (tmp_path / "palavras.json").write_text(json.dumps(
+        [{"t": i * 0.4, "e": i * 0.4 + 0.3, "w": w} for i, w in enumerate("isso e muito rapido agora mesmo sim".split())]))
+    C = lambda i, lay, beats, **k: {"id": f"c{i:02d}", "tipo": "falado", "layout": lay, "ini": i - 1.0, "fim": float(i),
+                                    "beats": beats, **k}
+    d = {**BASE, "cenas": [
+        C(1, "D", [{"faz": "chip", "s": 0.1, "texto": "3 apps"}], destaques=["rapido"]),
+        C(2, "A", [{"faz": "titulo", "s": 0.0, "label": "l", "texto": "Anotus"},
+                   {"faz": "numero", "s": 0.15, "ate": 50, "de": 240, "sufixo": " s"}]),
+        C(3, "B", [{"faz": "barras", "s": 0.0, "itens": [{"rotulo": "a", "valor": 2}, {"rotulo": "b", "valor": 1, "destaque": True}]},
+                   {"faz": "fluxo", "s": 0.1, "caixas": ["a", "b", "c"], "destaque": "b"},
+                   {"faz": "lista", "s": 0.15, "itens": ["um", "dois"]}]),
+        C(4, "C", [{"faz": "palavra", "s": 0.1, "texto": "SaaS"}], mascara="mask.webm"),
+        C(5, "E", [{"faz": "imagem", "s": 0.1, "arquivo": "print.png", "credito": "AP", "grifo": [0.1, 0.4, 0.8, 0.1]}]),
+        C(6, "F", [{"faz": "video", "s": 0.1, "arquivo": "corte.mp4", "moldura": "browser"}]),
+    ]}
+    (tmp_path / "cenas.json").write_text(json.dumps(d), encoding="utf-8")
+    r = motion.montar(tmp_path)
+    assert r["ok"], r["erros"]
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as p:
+        b = p.chromium.launch(args=["--allow-file-access-from-files"])
+        try:
+            pg = b.new_page(viewport={"width": 1080, "height": 1920})
+            pg.goto(Path(r["index"]).resolve().as_uri())
+            pg.wait_for_function("window.__kit !== undefined", timeout=20000)
+            assert pg.evaluate("__kit.erros") == []
+            op = lambda t: pg.evaluate("t => { __kit.ir(t); return +getComputedStyle(document.getElementById('f-painel')).opacity; }", t)
+            assert op(0.5) == 0 and op(1.9) == 1 and op(3.5) == 0      # painel entra no A, sai no C
+            assert pg.evaluate("__kit.ir(3.5), getComputedStyle(document.getElementById('f-m-c04')).visibility") == "visible"
+            assert pg.evaluate("__kit.ir(1.5), getComputedStyle(document.getElementById('f-m-c04')).visibility") == "hidden"
         finally:
             b.close()

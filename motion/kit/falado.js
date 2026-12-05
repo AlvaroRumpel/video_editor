@@ -6,7 +6,6 @@
 (() => {
   "use strict";
   const MORPH = 0.35, PAINEL = 0.3, SAI = 0.25, BORDA_B = 12, DB = -18;
-  const SAFE = { "9:16": [80, 180, 1000, 1660], "16:9": [120, 80, 1800, 1000] };   // = motion.ASPECTOS
   const easeIO = gsap.parseEase("power2.inOut");
   const easeOut = gsap.parseEase("power3.out");
   const pula = gsap.parseEase("back.out(2.2)");
@@ -65,7 +64,6 @@
   function iniciar() {
     if (G) return G;
     const D = window.__KIT_DADOS, f = D.falado;
-    const asp = document.documentElement.dataset.aspecto || "9:16";
     const cenas = D.cenas, geo = (i) => f.geometria[cenas[i].layout];
     const ehC = (i) => cenas[i].layout === "C";
     const idx = (t) => { let i = 0; while (i < cenas.length - 1 && t >= cenas[i + 1].ini) i++; return i; };
@@ -129,7 +127,7 @@
       if (k > 0 && c.layout !== cenas[k - 1].layout) KIT.cue(ehC(k) || ehC(k - 1) ? c.ini : c.ini - MORPH / 2, "whoosh", DB);
     });
     window.__falado = { caixa: (t) => { const c = caixa(t); return { x: c.x, y: c.y, w: c.w, h: c.h, raio: c.raio }; } };
-    G = { safe: SAFE[asp], geo: f.geometria, W: D.largura, H: D.altura };
+    G = { safe: f.safe, geo: f.geometria, W: D.largura, H: D.altura };
     return G;
   }
 
@@ -144,11 +142,7 @@
 
   // ---------- legenda: grupo visível de t0 a t1, palavra entra no seu t, chave em bloco azul com pop
   function legenda(c, cena) {
-    // zona da legenda do layout recortada pela safe area (no 16:9 a geometria passa dela)
-    const Z = G.geo[cena.layout].legenda, [x0, y0, x1, y1] = G.safe;
-    const L = { x: Math.max(Z.x, x0), y: Math.max(Z.y, y0) };
-    L.w = Math.min(Z.x + Z.w, x1) - L.x;
-    L.h = Math.min(Z.y + Z.h, y1) - L.y;
+    const L = G.geo[cena.layout].legenda;   // falado.GEOMETRIA garante a zona dentro da safe area
     for (const g of cena.legendas) {
       const div = texto(el("div", "f-leg"));
       px(div, L);
@@ -239,9 +233,13 @@
       const gr = el("i", "f-grifo");
       Object.assign(gr.style, { left: `${gx * 100}%`, top: `${gy * 100}%`, width: `${gw * 100}%`, height: `${gh * 100}%` });
       mold.appendChild(gr);
-      mold.style.transformOrigin = `${(gx + gw / 2) * 100}% ${(gy + gh / 2) * 100}%`;
+      // zoom em direção ao grifo sem tirá-lo da imagem: escala cabe o grifo; origem = centro, puxada para o
+      // intervalo em que o grifo escalado fica dentro de [0, 1] (no limite, a borda do grifo encosta na da imagem)
+      const zs = Math.max(1, Math.min(1.35, 1 / gw, 1 / gh));
+      const orig = (g0, gl) => (zs === 1 ? g0 : clamp(g0 + gl / 2, ((g0 + gl) * zs - 1) / (zs - 1), (g0 * zs) / (zs - 1)));
+      mold.style.transformOrigin = `${orig(gx, gw) * 100}% ${orig(gy, gh) * 100}%`;
       x.anim((r) => {
-        mold.style.transform = `scale(${1 + 0.35 * easeIO(prog(r, 0.4, 1.6))})`;
+        mold.style.transform = `scale(${lerp(1, zs, easeIO(prog(r, 0.4, 1.6)))})`;
         gr.style.transform = `scaleX(${easeOut(prog(r, 0.9, 0.6))})`;
       });
     },
