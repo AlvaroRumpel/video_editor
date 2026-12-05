@@ -419,3 +419,31 @@ def test_falado_e2e_todos_os_beats(tmp_path, cam6s):
             assert pg.evaluate("__kit.ir(1.5), getComputedStyle(document.getElementById('f-m-c04')).visibility") == "hidden"
         finally:
             b.close()
+
+
+def test_render_mux(tmp_path, monkeypatch):
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=320x240:r=30:d=6", "-f", "lavfi",
+                    "-i", "sine=f=440:d=6", "-shortest", "-pix_fmt", "yuv420p", str(tmp_path / "corte.mp4")], check=True)
+    mudo = tmp_path / "mudo.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=320x240:r=30:d=6",
+                    "-pix_fmt", "yuv420p", str(mudo)], check=True)
+    (tmp_path / "cenas.json").write_text(json.dumps({"camera": {"arquivo": "corte.mp4"}}), encoding="utf-8")
+    (tmp_path / "cues.json").write_text(json.dumps([{"t": 1.0, "som": "whoosh", "ganho_db": -18},
+                                                    {"t": 2.0, "som": "pop", "ganho_db": -18}]), encoding="utf-8")
+    (tmp_path / "ui").mkdir()
+    (tmp_path / "ui" / "state.json").write_text(json.dumps({"aprovacoes": {"x": 1}}), encoding="utf-8")
+
+    def fake(proj, rascunho=False, lang=None):
+        shutil.copy(mudo, proj / "video.mp4")
+        return {"ok": True, "video": str(proj / "video.mp4"), "duracao": 6.0}
+    monkeypatch.setattr(motion, "render", fake)
+    r = falado.render(tmp_path)
+    assert r["ok"] and r["video"].endswith("final.mp4")
+    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type:format=duration",
+                          "-of", "json", r["video"]], capture_output=True, text=True, check=True).stdout
+    j = json.loads(out)
+    assert any(s["codec_type"] == "audio" for s in j["streams"])
+    assert float(j["format"]["duration"]) == pytest.approx(6.0, abs=0.05)
+    st = json.loads((tmp_path / "ui" / "state.json").read_text(encoding="utf-8"))
+    assert st["aprovacoes"] == {"x": 1} and st["render_s_por_s"] > 0
+    assert not list(tmp_path.glob(".final*"))

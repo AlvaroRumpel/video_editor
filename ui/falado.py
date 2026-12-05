@@ -300,11 +300,60 @@ def folha(proj, lang=None):
     return out
 
 
+def render(proj, rascunho=False):
+    """HyperFrames (mudo) + áudio da câmera + SFX dos cues + loudnorm -> final[_rascunho].mp4."""
+    import json
+    import subprocess
+    import time
+    from pathlib import Path
+    import audio
+    import motion
+    import narrado
+    import pipeline
+    proj = Path(proj)
+    dados = json.loads((proj / "cenas.json").read_text(encoding="utf-8"))
+    cam = motion._dentro(proj, (dados.get("camera") or {}).get("arquivo"))
+    if cam is None or not cam.is_file():
+        raise ValueError("camera.arquivo ausente em cenas.json")
+    t0 = time.time()
+    r = motion.render(proj, rascunho)
+    if not r.get("ok"):
+        return r
+    out = proj / ("final_rascunho.mp4" if rascunho else "final.mp4")
+    tmp = out.with_name(f".{out.stem}.voz.mp4")
+    tmp2 = out.with_name(f".{out.stem}.sfx.mp4")
+    cues = proj / "cues.json"
+    try:
+        narrado._ff(["-i", r["video"], "-i", str(cam), "-map", "0:v", "-map", "1:a", "-t", f"{r['duracao']:.3f}",
+                     "-c:v", "copy", *audio.AAC, str(tmp)])
+        base = tmp
+        if cues.is_file() and json.loads(cues.read_text(encoding="utf-8")):
+            if any(not (narrado.SFX_DIR / f"{c['som']}.wav").is_file() for c in json.loads(cues.read_text(encoding="utf-8"))):
+                audio.sfx_kit(narrado.SFX_DIR)
+            audio.mix_sfx(tmp, cues, narrado.SFX_DIR, tmp2)
+            base = tmp2
+        narrado._ff(["-i", str(base), "-map", "0:v", "-map", "0:a", "-c:v", "copy",
+                     "-af", "loudnorm=I=-14:TP=-1:LRA=11", *audio.AAC, "-movflags", "+faststart", str(out)])
+    finally:
+        tmp.unlink(missing_ok=True)
+        tmp2.unlink(missing_ok=True)
+    st = proj / "ui" / "state.json"
+    if st.parent.is_dir():          # merge: relê e preserva chaves alheias (ex.: aprovacoes)
+        atual = pipeline.read_json(st, {}) if st.is_file() else {}
+        if isinstance(atual, dict):
+            atual["render_s_por_s"] = round((time.time() - t0) / r["duracao"], 3)
+            pipeline.atomic_write_json(st, atual)
+    return {"ok": True, "video": str(out), "duracao": audio.duracao(out), "avisos": r.get("avisos", [])}
+
+
 if __name__ == "__main__":
     import sys
-    if len(sys.argv) != 3 or sys.argv[1] not in ("mascaras", "folha"):
-        sys.exit("uso: python ui/falado.py mascaras|folha <proj>")
-    if sys.argv[1] == "folha":
+    if len(sys.argv) < 3 or sys.argv[1] not in ("mascaras", "folha", "render"):
+        sys.exit("uso: python ui/falado.py mascaras|folha|render <proj> [--rascunho]")
+    if sys.argv[1] == "render":
+        import json
+        print(json.dumps(render(sys.argv[2], "--rascunho" in sys.argv[3:]), ensure_ascii=False))
+    elif sys.argv[1] == "folha":
         import json
         print(json.dumps(folha(sys.argv[2]), ensure_ascii=False))
     else:
