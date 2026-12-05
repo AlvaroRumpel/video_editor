@@ -310,7 +310,7 @@ def test_falado_campos_do_beat(tmp_path, cam6s, lay, beat, palavra):
 BEAT_BOM = [("A", {"faz": "titulo", "texto": "x", "label": "y"}), ("A", {"faz": "numero", "ate": -3, "de": 2, "prefixo": ""}),
             ("B", {"faz": "barras", "itens": [{"rotulo": "a", "valor": 0, "destaque": True}]}),
             ("B", {"faz": "fluxo", "caixas": ["a", "b"], "destaque": 1}), ("B", {"faz": "lista", "itens": ["a"]}),
-            ("D", {"faz": "chip", "texto": "x"}), ("C", {"faz": "palavra", "texto": "x"}),
+            ("D", {"faz": "chip", "texto": "x"}),
             ("E", {"faz": "imagem", "arquivo": "corte.mp4", "credito": "AP", "grifo": [0.2, 0.1, 0.8, 0.9]}),
             ("F", {"faz": "video", "arquivo": "corte.mp4", "moldura": "browser"})]
 
@@ -319,6 +319,50 @@ BEAT_BOM = [("A", {"faz": "titulo", "texto": "x", "label": "y"}), ("A", {"faz": 
 def test_falado_campos_do_beat_ok(tmp_path, cam6s, lay, beat):
     d = _fal(tmp_path, cam6s, lambda d: d["cenas"][1].update(layout=lay, beats=[{"s": 0.5, **beat}]))
     assert motion.validar(d, tmp_path) == []
+
+
+def test_falado_c_palavra_exige_mascara(tmp_path, cam6s):
+    mut = lambda d: d["cenas"][1].update(layout="C", beats=[{"faz": "palavra", "s": 0.5, "texto": "x"}])
+    assert "mascara" in _motivos(_fal(tmp_path, cam6s, mut), tmp_path)
+    shutil.copy(tmp_path / "corte.mp4", tmp_path / "m.webm")
+    d = _fal(tmp_path, cam6s, lambda d: (mut(d), d["cenas"][1].update(mascara="m.webm")))
+    assert motion.validar(d, tmp_path) == []
+
+
+def _remove_falso(img):
+    from PIL import Image
+    w, h = img.size
+    out = Image.new("RGBA", (w, h), (255, 0, 0, 255))
+    out.paste((0, 0, 0, 0), (0, 0, w // 2, h))          # metade esquerda transparente
+    return out
+
+
+def _probe(arq, *campos):
+    out = subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries",
+                          "stream=width,height,nb_read_frames:stream_tags=alpha_mode", "-of", "json", str(arq)],
+                         capture_output=True, text=True, check=True).stdout
+    return json.loads(out)["streams"][0]
+
+
+def test_mascara_gera_webm_alpha(tmp_path, cam6s):
+    d = _fal(tmp_path, cam6s)
+    rel = falado.mascara(tmp_path, {"id": "c03", "ini": 1.0, "fim": 1.2}, _remove=_remove_falso)
+    assert rel == "falado/mascaras/c03.webm"
+    s = _probe(tmp_path / rel)
+    assert (s["width"], s["height"], s["nb_read_frames"]) == (1920, 1080, "6")
+    assert s["tags"]["alpha_mode"] == "1"
+    assert not list((tmp_path / "falado" / "mascaras").glob("*.png"))
+
+
+def test_mascaras_cli_gera_so_as_pendentes(tmp_path, cam6s):
+    def mut(d):
+        d["cenas"][0].update(layout="C", fim=0.2, beats=[])
+        d["cenas"][1].update(ini=0.2)
+    d = _fal(tmp_path, cam6s, mut)
+    (tmp_path / "cenas.json").write_text(json.dumps(d), encoding="utf-8")
+    assert falado.mascaras(tmp_path, _remove=_remove_falso) == ["c01"]
+    assert json.loads((tmp_path / "cenas.json").read_text(encoding="utf-8"))["cenas"][0]["mascara"] == "falado/mascaras/c01.webm"
+    assert falado.mascaras(tmp_path, _remove=_remove_falso) == []      # já atual
 
 
 @pw

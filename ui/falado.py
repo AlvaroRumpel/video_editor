@@ -142,6 +142,9 @@ def validar_cena(c, proj, e, dur_beat=0.8):
         e("destaques precisa ser lista de textos")
     if "mascara" in c and (not motion._rel_ok(c["mascara"]) or motion._dentro(proj, c["mascara"]) is None):
         e("mascara: arquivo relativo existente no projeto")
+    if c.get("layout") == "C" and "mascara" not in c and any(
+            isinstance(b, dict) and b.get("faz") == "palavra" for b in c.get("beats") or []):
+        e("layout C com beat palavra precisa de mascara (python ui/falado.py mascaras <proj>)")
     for n, b in enumerate(c.get("beats") or []):
         if not isinstance(b, dict) or b.get("faz") not in FAZ:
             e(f"beat {n}: faz inválido ({'|'.join(FAZ)})")
@@ -208,3 +211,61 @@ def avisos(dados):
     lim = LIMITE_LAYOUT.get(asp, 6.0)
     return [f"{c['id']}: layout {c.get('layout')} dura {c['fim'] - c['ini']:.1f}s (> {lim:g}s em {asp})"
             for c in dados.get("cenas", []) if c["fim"] - c["ini"] > lim]
+
+
+def mascara(proj, cena, _remove=None, camera="corte.mp4"):
+    """Recorta a pessoa (rembg) de camera[ini..fim] a 30 fps -> webm VP9 com alfa. Devolve o caminho relativo."""
+    import subprocess, tempfile
+    from pathlib import Path
+    from PIL import Image
+    proj = Path(proj)
+    if _remove is None:
+        from rembg import new_session, remove
+        sessao = new_session("u2net_human_seg")
+        _remove = lambda img: remove(img, session=sessao)
+    rel = f"falado/mascaras/{cena['id']}.webm"
+    dest = proj / rel
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(cena["ini"]), "-t", str(cena["fim"] - cena["ini"]),
+                        "-i", str(proj / camera), "-r", "30", str(Path(tmp) / "%05d.png")], check=True)
+        for f in sorted(Path(tmp).glob("*.png")):
+            _remove(Image.open(f).convert("RGB")).save(f)
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-framerate", "30", "-i", str(Path(tmp) / "%05d.png"),
+                        "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", "-auto-alt-ref", "0", str(dest)], check=True)
+    return rel
+
+
+def mascaras(proj, _remove=None):
+    """Gera a mascara de toda cena C sem mascara atual (mais nova que a camera); grava o caminho no cenas.json."""
+    import json
+    from pathlib import Path
+    import pipeline
+    proj = Path(proj)
+    ler = lambda: json.loads((proj / "cenas.json").read_text(encoding="utf-8"))
+    dados = ler()
+    cam = dados["camera"]["arquivo"]
+    mt = (proj / cam).stat().st_mtime
+    feitas = {}
+    for c in dados["cenas"]:
+        m = proj / c["mascara"] if c.get("mascara") else None
+        if c.get("layout") == "C" and not (m and m.exists() and m.stat().st_mtime >= mt):
+            if _remove is None:                      # uma sessao rembg por execucao
+                from rembg import new_session, remove
+                sessao = new_session("u2net_human_seg")
+                _remove = lambda img: remove(img, session=sessao)
+            feitas[c["id"]] = mascara(proj, c, _remove, cam)
+    if feitas:
+        dados = ler()                                # merge por id: nao pisa em edicao concorrente
+        for c in dados["cenas"]:
+            if c["id"] in feitas:
+                c["mascara"] = feitas[c["id"]]
+        pipeline.atomic_write_json(proj / "cenas.json", dados)
+    return list(feitas)
+
+
+if __name__ == "__main__":
+    import sys
+    if len(sys.argv) != 3 or sys.argv[1] != "mascaras":
+        sys.exit("uso: python ui/falado.py mascaras <proj>")
+    print("mascaras:", ", ".join(mascaras(sys.argv[2])) or "nenhuma pendente")
