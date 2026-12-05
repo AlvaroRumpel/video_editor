@@ -271,6 +271,19 @@ def test_falado_e2e_layouts(tmp_path, cam6s):
             b.close()
 
 
+def test_folha_layouts_e2e(tmp_path, cam6s):
+    from PIL import Image
+    d = _fal(tmp_path, cam6s)
+    (tmp_path / "cenas.json").write_text(json.dumps(d), encoding="utf-8")
+    out = falado.folha(tmp_path)["layouts"]
+    assert [c["id"] for c in out] == ["c01", "c02"] and [c["layout"] for c in out] == ["D", "A"]
+    assert out[0]["texto"] == "muito rápido." and out[1]["texto"] == "fim"
+    for c in out:
+        assert c["erro"] is None and c["png"] == f"layouts/{c['id']}.png"
+        assert Image.open(tmp_path / c["png"]).size == (360, 640)
+    assert json.loads((tmp_path / "layouts" / "folha.json").read_text(encoding="utf-8"))["layouts"] == out
+
+
 def test_legenda_dentro_da_safe_area():
     for asp, lays in falado.GEOMETRIA.items():
         x0, y0, x1, y1 = motion.ASPECTOS[asp]["safe"]

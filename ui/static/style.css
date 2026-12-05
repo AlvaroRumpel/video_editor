@@ -702,3 +702,4 @@ body:not([data-route="decisoes"]) .only-decisoes { display: none !important; }
 .fl-tr-tempo { font-size: 11px; color: var(--text-dim); min-width: 90px; text-align: right; }
 .fl-tr-tempo.estoura { color: var(--fail); }
 #fl-resp { white-space: pre-wrap; }   /* resposta da tradução tem uma linha por edição */
+.fl-lay img { aspect-ratio: auto; object-fit: contain; }

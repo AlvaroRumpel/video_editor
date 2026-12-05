@@ -264,8 +264,48 @@ def mascaras(proj, _remove=None):
     return list(feitas)
 
 
+def folha(proj, lang=None):
+    """Folha de layouts: um quadro por cena (meio do trecho, largura 360) + layouts/folha.json."""
+    import json
+    from pathlib import Path
+    from PIL import Image
+    import kitframe
+    import pipeline
+    proj = Path(proj)
+    dados = json.loads((proj / "cenas.json").read_text(encoding="utf-8"))
+    pal = json.loads((proj / dados["palavras"]).read_text(encoding="utf-8"))
+    dst = proj / "layouts"
+    dst.mkdir(exist_ok=True)
+    cenas = dados["cenas"]
+    itens = [{"id": c["id"], "layout": c.get("layout"), "ini": c["ini"], "fim": c["fim"],
+              "texto": " ".join(p["w"] for p in pal if c["ini"] <= p["t"] < c["fim"]),
+              "png": None, "erro": None} for c in cenas]
+
+    def pontos(r):
+        mid = {c["id"]: c["ini"] + c["dur"] / 2 for c in r["cenas"]}
+        return [(mid[i["id"]], dst / f"{i['id']}.png") for i in itens]
+    try:
+        kitframe.quadros(proj, pontos, lang)
+        for i in itens:
+            f = dst / f"{i['id']}.png"
+            im = Image.open(f)
+            im.resize((360, round(im.height * 360 / im.width)), Image.LANCZOS).save(f)
+            i["png"] = f"layouts/{i['id']}.png"
+    except Exception as e:  # noqa: BLE001
+        for i in itens:
+            if not i["png"]:
+                i["erro"] = f"{type(e).__name__}: {e}"[:200]
+    out = {"layouts": itens}
+    pipeline.atomic_write_json(dst / "folha.json", out)
+    return out
+
+
 if __name__ == "__main__":
     import sys
-    if len(sys.argv) != 3 or sys.argv[1] != "mascaras":
-        sys.exit("uso: python ui/falado.py mascaras <proj>")
-    print("mascaras:", ", ".join(mascaras(sys.argv[2])) or "nenhuma pendente")
+    if len(sys.argv) != 3 or sys.argv[1] not in ("mascaras", "folha"):
+        sys.exit("uso: python ui/falado.py mascaras|folha <proj>")
+    if sys.argv[1] == "folha":
+        import json
+        print(json.dumps(folha(sys.argv[2]), ensure_ascii=False))
+    else:
+        print("mascaras:", ", ".join(mascaras(sys.argv[2])) or "nenhuma pendente")

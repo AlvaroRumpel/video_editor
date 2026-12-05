@@ -9,23 +9,50 @@ sys.path.insert(0, str(Path(__file__).parent))
 import motion  # noqa: E402
 
 
-def quadro(proj: Path, t: float, dst: Path, lang: str | None = None) -> Path:
+# Fora do HyperFrames nada posiciona os <video>: cada um vai a t - data-start e espera o seeked
+# (com teto de 5 s: arquivo quebrado não trava o quadro).
+SEEK_JS = """async t => {
+  const vs = [...document.querySelectorAll('video.clip')].filter(v => {
+    const i = parseFloat(v.dataset.start), d = parseFloat(v.dataset.duration);
+    return t >= i && t < i + d;
+  });
+  await Promise.all(vs.map(v => new Promise(ok => {
+    const fim = setTimeout(ok, 5000);
+    v.addEventListener('seeked', () => { clearTimeout(fim); ok(); }, { once: true });
+    v.currentTime = t - parseFloat(v.dataset.start);
+  })));
+}"""
+
+
+def quadros(proj: Path, itens: list, lang: str | None = None) -> list:
+    """itens = [(t, dst)] (ou f(resultado do montar) -> itens). Monta uma vez e abre o navegador uma vez;
+    viewport do aspecto do tempos.json."""
     r = motion.montar(proj, lang)
     if not r["ok"]:
         raise RuntimeError(json.dumps(r["erros"], ensure_ascii=False))
+    if callable(itens):
+        itens = itens(r)
+    asp = json.loads((Path(r["index"]).parent / "tempos.json").read_text(encoding="utf-8")).get("aspecto", "9:16")
+    a = motion.ASPECTOS[asp]
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
         b = p.chromium.launch(args=["--allow-file-access-from-files"])
         try:
-            pg = b.new_page(viewport={"width": 1920, "height": 1080})
+            pg = b.new_page(viewport={"width": a["w"], "height": a["h"]})
             pg.goto(Path(r["index"]).resolve().as_uri())
             pg.wait_for_function("window.__kit !== undefined", timeout=20000)
             pg.evaluate("document.fonts.ready.then(() => true)")
-            pg.evaluate("t => __kit.ir(t)", t)
-            pg.screenshot(path=str(dst))
+            for t, dst in itens:
+                pg.evaluate("t => __kit.ir(t)", t)
+                pg.evaluate(SEEK_JS, t)
+                pg.screenshot(path=str(dst))
         finally:
             b.close()
-    return dst
+    return [Path(d) for _, d in itens]
+
+
+def quadro(proj: Path, t: float, dst: Path, lang: str | None = None) -> Path:
+    return quadros(proj, [(t, dst)], lang)[0]
 
 
 if __name__ == "__main__":

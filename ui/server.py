@@ -145,7 +145,7 @@ HIDDEN_FORMATS = {"thumbnail", "pauta", "referencia"}  # receitas internas, fora
 QUEUE_TYPES = {"instrucao", "render", "borda", "veto", "roteiro", "pauta", "referencia"}
 DOC_NAME = re.compile(r"^[\w\-. ]+\.md$")
 FILE_NAME = re.compile(r"^(broll|ref)/[\w\-]+\.png$|^animatic-[A-Z]\.png$")
-MIDIA = re.compile(r"^broll/cand/[\w\-.]+\.(mp4|webm|jpg|jpeg|png)$|^overlays/o\d{2,3}\.png$")
+MIDIA = re.compile(r"^broll/cand/[\w\-.]+\.(mp4|webm|jpg|jpeg|png)$|^overlays/o\d{2,3}\.png$|^layouts/c\d{2,3}\.png$")
 TIPO_MIDIA = {".mp4": "video/mp4", ".webm": "video/webm", ".jpg": "image/jpeg",
               ".jpeg": "image/jpeg", ".png": "image/png"}
 
