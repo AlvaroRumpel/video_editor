@@ -1,0 +1,61 @@
+{
+  "cores": {
+    "tinta": "#F4F4F6",
+    "acento": "#4D8DFF",
+    "sobre": "#F4F4F6",
+    "marca_texto": "rgba(77,141,255,.55)",
+    "risco": "#4D8DFF",
+    "manchas": "#0d1426",
+    "fundo": {
+      "claro": "#070b16",
+      "escuro": "#070b16",
+      "marca": "#070b16"
+    }
+  },
+  "fontes": {
+    "display": {
+      "familia": "K Inter",
+      "peso": 900,
+      "estilo": "normal",
+      "tamanho": 150
+    },
+    "punch": {
+      "familia": "K Inter",
+      "peso": 900
+    },
+    "corpo": {
+      "familia": "K Inter",
+      "peso": 600
+    },
+    "mono": {
+      "familia": "K Plex Mono",
+      "peso": 500
+    }
+  },
+  "assinatura": {
+    "tipo": "ponto"
+  },
+  "fixos": {
+    "wordmark": "",
+    "wordmark_fonte": "display",
+    "barra": false,
+    "grao": 0
+  },
+  "endcard": {
+    "marca": "",
+    "tagline": "",
+    "cta": "",
+    "url": ""
+  },
+  "pill": {
+    "borda": "#4D8DFF",
+    "texto": "#FFFFFF"
+  },
+  "transicao_padrao": {
+    "transicao": "corte",
+    "dur": 0.01
+  },
+  "regras": {
+    "numero_mono": false
+  }
+}
