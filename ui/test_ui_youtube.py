@@ -75,3 +75,17 @@ def test_copiar_poe_o_texto_na_area_de_transferencia(page, ui_url, fake_root):
     b.click()
     page.wait_for_function("document.querySelector('.yt-btn[data-c]').textContent === 'copiado'")
     assert page.evaluate("navigator.clipboard.readText()").strip() != ""
+
+
+def test_sair_do_projeto_com_edicao_pede_confirmacao(page, ui_url, fake_root):
+    (fake_root / "edit-fake" / "publicacao.md").write_text(PUB, encoding="utf-8")
+    _abre(page, ui_url, "#yt-edit")
+    page.click("#yt-edit")
+    page.fill("#yt-ta", "rascunho meu")
+    page.once("dialog", lambda d: d.dismiss())          # cancelar: fica no projeto, rascunho intacto
+    page.evaluate("location.hash = '#/'")
+    page.wait_for_function("location.hash.includes('edit-fake')")
+    assert page.input_value("#yt-ta") == "rascunho meu"
+    page.once("dialog", lambda d: d.accept())           # confirmar: sai
+    page.evaluate("location.hash = '#/'")
+    page.wait_for_function("document.body.dataset.route === 'library'")

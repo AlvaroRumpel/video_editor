@@ -50,6 +50,14 @@ function saiDoProjeto() {
 async function route() {
   const r = parseHash();
   const body = document.body;
+  // sair do projeto com edição não salva (Docs, Roteiro, YouTube): pergunta; "cancelar" volta o hash
+  if (S.pid && r.pid !== S.pid && (D.dirty || R.dirty || Y.dirty)) {
+    if (!confirm('Há alterações não salvas neste projeto. Sair e descartar?')) {
+      history.replaceState(null, '', hashFor(S.pid, body.dataset.tab));
+      return;
+    }
+    D.dirty = R.dirty = Y.dirty = false;
+  }
   if (r.route === 'library') {
     body.dataset.route = 'library';
     saiDoProjeto();
