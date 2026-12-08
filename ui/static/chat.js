@@ -52,20 +52,54 @@ function entradasChat() {
 // anexos: imagem em grade (clique = lightbox), vídeo e áudio com controles
 function anexosHtml(lista, pid, menor) {
   if (!lista || !lista.length) return '';
-  const itens = lista.map(a => ({ url: mediaUrl(a.path, pid), tipo: tipoMidia(a.path), legenda: a.legenda || a.path }));
+  const itens = lista.map(a => ({ url: mediaUrl(a.path, pid), tipo: tipoMidia(a.path), legenda: a.legenda || a.path, citado: !!a.citado }));
   const g = chatGrupos.push(itens) - 1;
   return `<div class="chat-anexos${menor ? ' menor' : ''}" data-grupo="${g}">` + itens.map((it, i) => {
     const leg = `<figcaption>${escapeHtml(it.legenda)}</figcaption>`;
     const url = escapeHtml(it.url);
-    if (it.tipo === 'audio') return `<figure class="chat-anexo audio"><audio controls preload="metadata" src="${url}"></audio>${leg}</figure>`;
-    if (it.tipo === 'video') return `<figure class="chat-anexo video"><video controls preload="metadata" src="${url}"></video>` +
+    if (it.tipo === 'audio') return `<figure class="chat-anexo audio${it.citado ? ' citado' : ''}"><audio controls preload="metadata" src="${url}"></audio>${leg}</figure>`;
+    if (it.tipo === 'video') return `<figure class="chat-anexo video${it.citado ? ' citado' : ''}"><video controls preload="metadata" src="${url}"></video>` +
       `<button class="chat-ampliar" data-i="${i}" title="Ampliar">⤢</button>${leg}</figure>`;
-    return `<figure class="chat-anexo image"><img src="${url}" alt="${escapeHtml(it.legenda)}" loading="lazy" data-i="${i}">${leg}</figure>`;
+    return `<figure class="chat-anexo image${it.citado ? ' citado' : ''}"><img src="${url}" alt="${escapeHtml(it.legenda)}" loading="lazy" data-i="${i}">${leg}</figure>`;
   }).join('') + '</div>';
+}
+
+// Mídia citada no texto do Claude vira anexo sozinha: caminho de arquivo (thumbs/a.png, preview.mp4,
+// Export/x.mp4, assets/music/y.mp3) e nome de trilha da biblioteca (sb-Incredulity). Arquivo que não
+// existe some no evento de erro (ver listener abaixo).
+const MIDIA_NO_TEXTO = /Export\/[^()\n"']+?\.(?:mp4|mov|webm)|(?:[\w\-]+\/)*[\w\-.]+\.(?:mp4|webm|mov|mp3|wav|m4a|ogg|png|jpe?g|webp|gif)\b/gi;
+let chatTrilhas = null;   // [{path}] de assets/music — carregado uma vez
+
+function carregaTrilhas() {
+  if (chatTrilhas || !S.pid) return;
+  chatTrilhas = [];
+  getJSON('/api/midia', { id: S.pid }).then(d => {
+    chatTrilhas = (d && d.trilhas) || [];
+    if (chatTrilhas.length) { chatKey = null; renderQueue(); if (S.proj) renderEscolha(); }
+  }).catch(() => { chatTrilhas = null; });
+}
+
+function anexosDoTexto(texto, pid, ja) {
+  if (!texto || !pid) return [];
+  const vistos = new Set((ja || []).map(a => a.path)), out = [];
+  const add = (path, legenda, fixo) => { if (!vistos.has(path) && out.length < 8) { vistos.add(path); out.push({ path, legenda, citado: !fixo }); } };
+  for (let m of texto.match(MIDIA_NO_TEXTO) || []) {
+    m = m.replace(/^\.\//, '');
+    if (m.startsWith(pid + '/')) m = m.slice(pid.length + 1);
+    else if (/^edit\//.test(m)) continue;   // arquivo de outro projeto
+    add(m, m.split('/').pop());
+  }
+  for (const t of chatTrilhas || []) {
+    const nome = t.path.replace(/\.[^.]+$/, '');
+    if (new RegExp('(^|[^\\w-])' + nome.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^\\w-])', 'i').test(texto))
+      add('assets/music/' + t.path, 'trilha ' + nome, true);
+  }
+  return out;
 }
 
 function msgHtml(de, texto, anexos, pid, menor) {
   const quem = de === 'claude' ? 'Claude' : 'você';
+  if (de === 'claude') anexos = (anexos || []).concat(anexosDoTexto(texto, pid, anexos));
   return `<div class="chat-msg de-${de}"><span class="chat-quem">${quem}</span>` +
     (texto ? `<div class="chat-texto">${escapeHtml(texto)}</div>` : '') + anexosHtml(anexos, pid, menor) + '</div>';
 }
@@ -97,10 +131,18 @@ function pedidoHtml(e) {
         <button class="queue-reply-send" ${attrs}>Enviar</button>
       </div>`;
   }
+  const atalhos = [];
+  if (e._scope === 'proj' && e.folha && e.status === 'waiting_reply') atalhos.push(['aprovacao', '', 'Abrir folha de aprovação →']);
+  if (e._scope === 'proj' && !e.folha && e.status === 'waiting_reply' && ((e.anexos || []).length || (e.opcoes || []).length || anexosDoTexto(e.resultado, S.pid).length))
+    atalhos.push(['board', '', 'Ver opções em tela grande →']);
+  if (e._scope === 'proj' && e.target && typeof e.target === 'object' && e.target.doc) atalhos.push(['docs', e.target.doc, `Abrir ${e.target.doc} →`]);
+  if (e._scope === 'proj' && typeof e.target === 'number') atalhos.push(['edicao', '', `Ver corte #${e.target} →`]);
+  const nav = atalhos.length ? `<div class="chat-atalhos">${atalhos.map(([tab, doc, rot]) =>
+    `<button class="chat-atalho" data-tab="${tab}" data-doc="${escapeHtml(doc)}" data-corte="${typeof e.target === 'number' ? e.target : ''}">${escapeHtml(rot)}</button>`).join('')}</div>` : '';
   return `<div class="chat-pedido st-${escapeHtml(e.status || '')}" data-qid="${e.id}">
     <div class="chat-head"><span class="chat-st">${escapeHtml(CHAT_STATUS[e.status] || e.status || '')}</span><span class="chat-hora">${horaChat(e.ts)}</span></div>
     <div class="chat-msg chat-abertura de-${doClaude ? 'claude' : 'voce'}"><span class="chat-quem">${doClaude ? 'Claude' : 'você'}</span><div class="chat-texto">${nome}${escapeHtml(texto)}</div></div>
-    ${corpo}${resp}
+    ${corpo}${nav}${resp}
   </div>`;
 }
 
@@ -111,8 +153,9 @@ function renderQueue() {
   const esperando = entries.filter(e => e.status === 'waiting_reply').length;
   document.title = esperando ? `(${esperando}) video_editor` : 'video_editor';
   el('chat-title').textContent = S.proj ? 'Conversa' : 'Caixa de entrada';
+  carregaTrilhas();
   const ctx = S.proj ? 'p:' + S.pid : 'lib';
-  const key = ctx + JSON.stringify(entries);
+  const key = ctx + (chatTrilhas ? chatTrilhas.length : 0) + JSON.stringify(entries);
   if (key === chatKey) return;   // nada mudou: não reinicia vídeo/áudio tocando
   chatKey = key;
   if (ctx !== chatCtx) { chatCtx = ctx; chatPinned = true; }
@@ -184,3 +227,20 @@ chatPanel.addEventListener('keydown', e => {
   const text = e.target.value.trim();
   if (text) sendReply(+e.target.dataset.qid, text, e.target.dataset.scope).catch(err => console.warn(err));
 });
+
+// atalho da conversa para a aba certa (folha, doc, corte)
+chatPanel.addEventListener('click', e => {
+  const b = e.target.closest('.chat-atalho');
+  if (!b) return;
+  if (b.dataset.doc) S.docsName = b.dataset.doc;
+  goTab(b.dataset.tab);
+  if (b.dataset.tab === 'board') el('tab-board').scrollTop = 0;
+  if (b.dataset.tab === 'docs') renderDocsTab();
+  if (b.dataset.corte !== '' && S.proj && S.proj.edl.ranges[+b.dataset.corte]) selectCut(+b.dataset.corte);
+});
+
+// mídia citada no texto que não existe no disco: tira o anexo (error não borbulha → captura)
+chatPanel.addEventListener('error', e => {
+  const f = e.target.closest && e.target.closest('.chat-anexo.citado');   // só o que foi adivinhado do texto
+  if (f && ['IMG', 'VIDEO', 'AUDIO'].includes(e.target.tagName)) f.remove();
+}, true);

@@ -668,3 +668,6 @@ body[data-tab="linha"] #tab-linha { display: flex; flex-direction: column; }
   header { gap: 6px; overflow-x: auto; }
   #budget-badge { width: 120px; }
 }
+
+/* aba de consulta rara: discreta, à direita */
+#tabs a.tab-menor { margin-left: auto; font-size: 12px; opacity: .7; }

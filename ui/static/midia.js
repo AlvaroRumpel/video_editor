@@ -74,6 +74,8 @@ el('lightbox').addEventListener('click', ev => {
 // ---- Dados de /api/midia (cache por projeto, descarta resposta atrasada) ----
 const M = { hero: { key: null, data: null }, aba: { sig: null, data: null, pid: null }, filtro: 'tudo', fechadas: new Set() };
 
+const SERVIDOR_VELHO = 'servidor da UI desatualizado — feche e rode de novo: python ui/server.py';
+
 async function fetchMidia(pid) {
   const r = await fetch(api('/api/midia', { id: pid }));
   if (!r.ok) throw new Error(r.status);
@@ -82,7 +84,7 @@ async function fetchMidia(pid) {
 
 // ---- Hero ----
 const HERO_HTML = `<div class="hero">
-  <div class="hero-main"><div class="hero-vid"></div><div class="hero-meta dim"></div></div>
+  <div class="hero-main"><div class="hero-vid"></div><div class="hero-meta dim"></div><div class="hero-outros"></div></div>
   <button class="hero-thumb" hidden title="thumbnail escolhida"><img alt="thumbnail"><span>thumbnail</span></button>
   <div class="hero-render" hidden>
     <div class="hr-top"><b class="hr-fase"></b><span class="hr-seg dim"></span><span class="hr-eta dim"></span></div>
@@ -103,7 +105,10 @@ function renderHero() {
     fetchMidia(pid).then(d => {
       if (M.hero.key !== key || S.pid !== pid) return;   // resposta atrasada
       M.hero.data = d; paintHero();
-    }).catch(() => {});
+    }).catch(() => {   // rota nova ausente = servidor antigo no ar
+      const v = box.querySelector('.hero-vid');
+      if (v && !v.querySelector('video')) v.innerHTML = `<div class="hero-empty dim">${SERVIDOR_VELHO}</div>`;
+    });
   }
   paintHero();
 }
@@ -123,6 +128,18 @@ function paintHero() {
     meta.textContent = `${d.principal.startsWith('final') ? 'final' : 'preview'}${a ? ' · ' + fmtData(a.mtime) : ''}`;
   } else if (d || !vid.querySelector('video')) {
     vid.innerHTML = '<div class="hero-empty dim">ainda sem render</div>'; meta.textContent = '';
+  }
+  // amostras, rascunhos e versões anteriores: os outros vídeos do projeto, mais recentes primeiro
+  const outros = d ? d.arquivos.filter(x => x.tipo === 'video' && x.path !== d.principal).sort((x, y) => y.mtime - x.mtime).slice(0, 8) : [];
+  const ob = box.querySelector('.hero-outros'), okey = outros.map(x => x.path + x.mtime).join('|');
+  if (ob.dataset.k !== okey) {
+    ob.dataset.k = okey;
+    ob.innerHTML = outros.length ? '<span class="dim">amostras e versões:</span> ' + outros.map((x, i) =>
+      `<button class="hero-outro" data-i="${i}" title="${escapeHtml(x.path)} · ${fmtData(x.mtime)}">▶ ${escapeHtml(x.path)}</button>`).join('') : '';
+    ob.onclick = ev => {
+      const b = ev.target.closest('.hero-outro');
+      if (b) openLightbox(outros.map(x => ({ url: mediaUrl(x.path, pid), tipo: 'video', legenda: `${x.path} · ${fmtData(x.mtime)}` })), +b.dataset.i);
+    };
   }
   // thumbnail
   const tb = box.querySelector('.hero-thumb');
@@ -157,7 +174,7 @@ function renderMidia() {
     if (sig === M.aba.sig) return;
     M.aba = { sig, data: d, pid };
     paintMidia();
-  }).catch(() => {});
+  }).catch(() => { if (!M.aba.data || M.aba.pid !== pid) el('tab-midia').innerHTML = `<div class="dim" style="padding:16px">${SERVIDOR_VELHO}</div>`; });
 }
 
 function cartao(a, pid, idx) {

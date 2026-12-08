@@ -170,3 +170,7 @@
   font-weight: 600;
 }
 .queue-reply-send:hover:not(:disabled) { background: #f6c160; border-color: #f6c160; }
+
+/* atalhos da conversa para as abas */
+.chat-atalhos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.chat-atalho { font-size: 12px; padding: 3px 10px; border-radius: 999px; }

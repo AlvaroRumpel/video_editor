@@ -677,7 +677,7 @@ function renderAll() {
   renderProgress();
   renderBudget();
   const tab = body.dataset.tab;
-  if (tab === 'board') { renderHero(); renderBoard(); }
+  if (tab === 'board') { renderEscolha(); renderHero(); renderBoard(); }
   if (tab === 'midia') renderMidia();
   if (tab === 'custos') renderCustosTab();
   if (tab === 'aprovacao') renderFolha();
@@ -704,7 +704,7 @@ function renderTabs() {
 
 function renderTab(tab, prev) {
   renderTabs();
-  if (tab === 'board') { renderHero(); renderBoard(); }
+  if (tab === 'board') { renderEscolha(); renderHero(); renderBoard(); }
   else if (tab === 'midia') renderMidia();
   else if (tab === 'custos') renderCustosTab();
   else if (tab === 'linha') renderLinha(true);

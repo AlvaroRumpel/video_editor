@@ -95,3 +95,6 @@
 .lb-nav { top: 50%; transform: translateY(-50%); }
 .lb-prev { left: var(--s-4); }
 .lb-next { right: var(--s-4); }
+
+.hero-outros { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; font-size: 12px; }
+.hero-outro { font-size: 12px; padding: 2px 9px; border-radius: 999px; font-family: var(--mono); }
