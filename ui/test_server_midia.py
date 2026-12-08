@@ -81,3 +81,30 @@ def test_midia_pasta_cheia_nao_esconde_o_resto(client, fake_root):
     assert arqs[0]["pasta"] == ""                                   # raiz primeiro
     assert sum(a["pasta"] == "clips_zoom" for a in arqs) == 60      # teto por pasta
     assert any(a["path"] == "thumbs/a.png" for a in arqs)
+
+
+def test_midia_entregas_e_thumbnail_em_export(client, fake_root):
+    proj = fake_root / "edit-fake"
+    (proj / "final.mp4").write_bytes(b"F" * 123)
+    exp = fake_root / "Export"
+    exp.mkdir(exist_ok=True)
+    (exp / "Meu video - horizontal.mp4").write_bytes(b"F" * 123)
+    (exp / "Meu video - thumb 1.png").write_bytes(b"p")
+    (exp / "Outro video - thumb 1.png").write_bytes(b"p")
+    (proj / "ui").mkdir(exist_ok=True)
+    (proj / "ui" / "state.json").write_text(json.dumps({"thumbnail": "Export/Meu video - thumb 1.png"}), encoding="utf-8")
+    j = client.get("/api/midia", params={"id": "edit-fake"}).json()
+    assert [e["path"] for e in j["entregas"]] == ["Meu video - horizontal.mp4", "Meu video - thumb 1.png"]
+    assert j["thumbnail"] == "Export/Meu video - thumb 1.png"
+    r = client.get("/api/media", params={"id": "_export", "path": "Meu video - thumb 1.png"})
+    assert r.status_code == 200
+
+
+def test_midia_avisa_pasta_cortada(client, fake_root):
+    d = fake_root / "edit-fake" / "segs"
+    d.mkdir()
+    for i in range(65):
+        (d / f"s{i:03}.png").write_bytes(b"p")
+    j = client.get("/api/midia", params={"id": "edit-fake"}).json()
+    assert j["cortadas"] == {"segs": 65}
+    assert sum(1 for a in j["arquivos"] if a["pasta"] == "segs") == 60

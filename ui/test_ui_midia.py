@@ -51,3 +51,24 @@ def test_lightbox_abre_e_fecha_com_esc(page, ui_url, fake_root):
     assert page.locator("#lightbox img").count() == 1
     page.keyboard.press("Escape")
     assert page.locator("#lightbox").is_hidden()
+
+
+def test_cartao_thumbnail_mostra_as_compostas_de_export(page, ui_url, fake_root):
+    proj = fake_root / "edit-fake"
+    (proj / "thumbs").mkdir()
+    (proj / "thumbs" / "a.png").write_bytes(b"PNG")          # quadro cru: não é opção
+    (proj / "final.mp4").write_bytes(b"F" * 321)
+    (fake_root / "Formatos" / "teste.md").write_text("---\netapas: cortes, thumbnail\n---\n# t\n", encoding="utf-8")
+    exp = fake_root / "Export"
+    exp.mkdir(exist_ok=True)
+    (exp / "Meu video - horizontal.mp4").write_bytes(b"F" * 321)
+    for n in (1, 2):
+        (exp / f"Meu video - thumb {n}.png").write_bytes(b"PNG")
+    page.goto(ui_url + "/#/p/edit-fake/board", wait_until="domcontentloaded")
+    page.wait_for_selector("#card-thumbnail .thumb-op")
+    ops = page.locator("#card-thumbnail .thumb-op")
+    assert ops.count() == 2
+    assert "thumb 1" in ops.first.inner_text()
+    assert "_export" in ops.first.locator("img").get_attribute("src")
+    page.goto(ui_url + "/#/p/edit-fake/midia", wait_until="domcontentloaded")
+    page.wait_for_selector(".m-sec[data-pasta='Export (entrega)'] .m-img")

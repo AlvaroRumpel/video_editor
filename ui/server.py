@@ -164,7 +164,7 @@ def media(request: Request, id: str, path: str):
     return FileResponse(alvo, media_type=MEDIA_EXT[alvo.suffix.lower()])
 
 
-def _lista_midia(base: Path, fundo: int = 2) -> list:
+def _lista_midia(base: Path, fundo: int = 2, cortadas: dict | None = None) -> list:
     """Mídia até `fundo` níveis. Arquivos da pasta antes das subpastas (raiz primeiro) e teto por
     pasta: uma pasta de intermediários (centenas de segmentos) não esconde o resto."""
     out = []
@@ -188,6 +188,10 @@ def _lista_midia(base: Path, fundo: int = 2) -> list:
             out.append({"path": rel, "tipo": _tipo_midia(p), "pasta": rel.rsplit("/", 1)[0] if "/" in rel else "",
                         "mtime": st.st_mtime, "bytes": st.st_size})
             n += 1
+        if n >= MIDIA_POR_PASTA and cortadas is not None:   # pasta cortada: a UI avisa "60 de N"
+            tot = sum(1 for p in filhos if p.is_file() and _tipo_midia(p))
+            if tot > n:
+                cortadas["" if d == base else d.relative_to(base).as_posix()] = tot
         if nivel < fundo:
             for p in filhos:
                 if p.is_dir() and p.name not in MIDIA_PULA and not p.name.startswith("."):
@@ -197,20 +201,43 @@ def _lista_midia(base: Path, fundo: int = 2) -> list:
     return out
 
 
+def _entregas(root: Path, proj: Path) -> list:
+    """Arquivos deste projeto em Export/ (vídeo, legenda, thumbnails compostas). O vínculo é o MP4 de
+    Export/ com o mesmo tamanho do final.mp4: tudo que começa com o mesmo nome (até " - ") é do projeto."""
+    exp, final = root / "Export", proj / "final.mp4"
+    try:
+        tam = final.stat().st_size
+        irmao = next(p for p in sorted(exp.glob("*.mp4")) if p.stat().st_size == tam)
+    except (OSError, StopIteration):
+        return []
+    base = irmao.stem.rsplit(" - ", 1)[0]
+    out = []
+    for p in sorted(exp.iterdir()):
+        if p.is_file() and p.name.startswith(base + " - "):
+            st = p.stat()
+            out.append({"path": p.name, "tipo": _tipo_midia(p) or "arquivo", "mtime": st.st_mtime, "bytes": st.st_size})
+    return out
+
+
 @app.get("/api/midia")
 def midia(request: Request, id: str):
     """Inventário de mídia do projeto + trilhas da biblioteca + entregas em Export/ com o nome do projeto."""
     proj = _proj(request, id)
     root = _root(request)
-    arquivos = _lista_midia(proj)
+    cortadas: dict = {}
+    arquivos = _lista_midia(proj, cortadas=cortadas)
     st = pipeline.read_json(proj / "ui" / "state.json", {})
     thumb = st.get("thumbnail") if isinstance(st.get("thumbnail"), str) else None
-    if not thumb or not (proj / thumb).is_file():
+    if thumb and thumb.startswith("Export/"):   # thumbnail composta mora em Export/, fora do projeto
+        if not (root / thumb).is_file() or not (root / thumb).resolve().is_relative_to((root / "Export").resolve()):
+            thumb = None
+    elif not thumb or not (proj / thumb).is_file():
         thumb = next((a["path"] for a in arquivos if a["pasta"] == "" and a["path"].lower().startswith("thumbnail")
                       and a["tipo"] == "image"), None)
     principal = next((n for n in ("final.mp4", "preview.mp4") if (proj / n).is_file()), None)
     trilhas = [a for a in _lista_midia(root / "assets" / "music", fundo=0) if a["tipo"] == "audio"]
-    return {"arquivos": arquivos, "thumbnail": thumb, "principal": principal, "trilhas": trilhas}
+    return {"arquivos": arquivos, "thumbnail": thumb, "principal": principal, "trilhas": trilhas,
+            "entregas": _entregas(root, proj), "cortadas": cortadas}
 
 
 @app.get("/api/file")

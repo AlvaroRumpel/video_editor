@@ -193,7 +193,9 @@ function paintMidia() {
   if (!d) return;
   const filtro = M.filtro, ok = t => filtro === 'tudo' || t === filtro;
   const grupos = new Map();
-  d.arquivos.filter(a => ok(a.tipo)).forEach(a => {
+  // entregas: o que saiu para Export/ com o nome do vídeo (MP4 final, thumbnails compostas)
+  const entregas = (d.entregas || []).filter(a => a.tipo !== 'arquivo').map(a => ({ ...a, path: 'Export/' + a.path, pasta: 'Export (entrega)' }));
+  d.arquivos.concat(entregas).filter(a => ok(a.tipo)).forEach(a => {
     if (!grupos.has(a.pasta)) grupos.set(a.pasta, []);
     grupos.get(a.pasta).push(a);
   });
@@ -206,7 +208,7 @@ function paintMidia() {
       return cartao(a, pid, -1);
     }).join('');
     return `<details class="m-sec" data-pasta="${escapeHtml(p)}"${M.fechadas.has(p) ? '' : ' open'}>
-      <summary>${escapeHtml(p || 'raiz')} <span class="dim">${itens.length}</span></summary><div class="m-grid">${cards}</div></details>`;
+      <summary>${escapeHtml(p || 'raiz')} <span class="dim">${itens.length}${filtro === 'tudo' && (d.cortadas || {})[p] ? ' de ' + d.cortadas[p] + ' · só os primeiros aparecem' : ''}</span></summary><div class="m-grid">${cards}</div></details>`;
   }).join('');
   const usada = (((S.proj || {}).state || {}).audio || {}).trilha || '';
   const trilhas = ok('audio') && d.trilhas.length ? `<details class="m-sec" data-pasta="\0trilhas"${M.fechadas.has('\0trilhas') ? '' : ' open'}>
@@ -228,7 +230,10 @@ function paintMidia() {
 function renderThumbs() {
   const card = document.getElementById('card-thumbnail'), d = M.hero.data;
   if (!card || !d || M.hero.pid !== S.pid) return;
-  const ops = d.arquivos.filter(a => a.tipo === 'image' && a.pasta === 'thumbs' && !/^previa|^frame/i.test(nomeArq(a.path)));
+  // thumbnail composta (com texto) fica em Export/; thumbs/ do projeto são só os quadros de origem
+  const prontas = (d.entregas || []).filter(a => a.tipo === 'image' && /thumb/i.test(a.path)).map(a => ({ ...a, path: 'Export/' + a.path }));
+  const ops = prontas.length ? prontas
+    : d.arquivos.filter(a => a.tipo === 'image' && a.pasta === 'thumbs' && !/^previa|^frame/i.test(nomeArq(a.path)));
   if (!ops.length) return;
   const pid = S.pid, atual = (S.proj.state || {}).thumbnail || '';
   const itens = ops.map(a => ({ url: mediaUrl(a.path, pid), tipo: 'image', legenda: a.path }));
@@ -236,7 +241,7 @@ function renderThumbs() {
   box.className = 'thumb-ops';
   box.innerHTML = ops.map((a, i) => `<figure class="thumb-op${a.path === atual ? ' on' : ''}">
       <img src="${escapeHtml(itens[i].url)}" alt="" data-i="${i}" loading="lazy" title="clique para ampliar">
-      <figcaption>${escapeHtml(nomeArq(a.path))}${a.path === atual ? ' · <b>escolhida</b>' : ` <button class="thumb-usar" data-path="${escapeHtml(a.path)}">usar esta</button>`}</figcaption>
+      <figcaption>${escapeHtml(nomeArq(a.path).replace(/^.* - (thumb \d+)\.\w+$/i, '$1'))}${a.path === atual ? ' · <b>escolhida</b>' : ` <button class="thumb-usar" data-path="${escapeHtml(a.path)}">usar esta</button>`}</figcaption>
     </figure>`).join('');
   box.onclick = ev => {
     const img = ev.target.closest('img'), b = ev.target.closest('.thumb-usar');
