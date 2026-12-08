@@ -52,7 +52,8 @@ ICONES = ("nuvem_chuva", "relampago", "ondas", "vento", "caveira", "carimbo", "c
           "martelo", "telegrama", "bandeira", "bussola", "ampulheta", "interrogacao", "moeda", "barril", "mala", "jornal",
           "relogio", "navio", "check", "cadeado",
           "carta", "loja", "porta", "lua", "notas", "trompete", "distintivo", "vela",
-          "barraca", "floco", "lanterna", "pegadas", "arvore", "fogueira", "radiacao", "termometro", "camera", "telefone")   # = chaves de window.__icones (test_motion confere)
+          "barraca", "floco", "lanterna", "pegadas", "arvore", "fogueira", "radiacao", "termometro", "camera", "telefone",
+          "chamine", "vaca", "cao", "corda", "telha", "sino", "aviao")   # = chaves de window.__icones (test_motion confere)
 SOBRE_DETALHE = ("tela", "navio", "mapa")
 LADOS_DETALHE = ("esq", "centro", "dir")
 DUR_DETALHE, DUR_DETALHE_MIN, DUR_DETALHE_MAX = 2.5, 1.5, 3.0
@@ -76,6 +77,8 @@ TEMAS = {   # modelo: campos obrigatórios, variantes (a 1ª é a padrão), exig
     "trilha_busca": {"obrig": (), "vars": ()},          # rotulos: [ponto alto, cedro, ravina]
     "placa_neve": {"obrig": (), "vars": ("queda", "corte")},   # rotulos: [ângulo, horas]
     "bolas_fogo": {"obrig": (), "vars": ()},
+    "sitio_noite": {"obrig": (), "vars": ("pegadas", "fumaca", "sotao")},
+    "paredes_som": {"obrig": (), "vars": ()},
 }
 MARCADORES = ("navio", "ponto", "lua")          # linha_tempo.marcador (a 1ª é a padrão)
 LINHAS_CARTA = (3, 10)                          # carta_aberta.linhas

@@ -8,6 +8,7 @@
   const POS = { esq: 130, centro: 280, dir: 430 };
   const LADO = { esq: { left: "100px" }, centro: { left: "610px" }, dir: { right: "100px" } };
   const DUR = { olha: 3.2, fala: 3.6, telegrama: 3.8, le: 3.2, aponta: 2.8, sobe_a_bordo: 4.0, anda: 3.0 };
+  const V = document.documentElement.dataset.aspecto === "9:16";   // retrato: vinheta centrada na safe area, sem LADO
   let uid = 0;
 
   const CSS = `
@@ -18,7 +19,11 @@
 .a-rot{position:absolute;font:600 22px var(--k-corpo-familia);letter-spacing:.18em;color:var(--k-acento);text-transform:uppercase;
   transform:translateX(-50%);white-space:nowrap;opacity:0}
 .a-tira{position:absolute;left:50%;transform:translateX(-50%);padding:8px 18px;background:${TINTA};color:${PRETO};
-  font:600 26px var(--k-mono-familia);letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;opacity:0}`;
+  font:600 26px var(--k-mono-familia);letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;opacity:0}
+html[data-aspecto="9:16"] .a-box{bottom:auto;top:560px;left:80px;width:920px;height:592px}
+html[data-aspecto="9:16"] .a-balao{font-size:42px;max-width:56%}
+html[data-aspecto="9:16"] .a-rot{font-size:30px}
+html[data-aspecto="9:16"] .a-tira{font-size:34px}`;
   document.head.appendChild(Object.assign(document.createElement("style"), { textContent: CSS }));
 
   const P = (pai, d, o = {}) => {
@@ -107,7 +112,7 @@
   function palco(ctx, b, dur) {
     const n = ++uid, esc = b.escala || 1, { tl } = ctx.c;
     const box = el("div", "a-box");
-    Object.assign(box.style, LADO[b.lado || "dir"], { width: `${BX * esc}px`, height: `${BY * esc}px` });
+    if (!V) Object.assign(box.style, LADO[b.lado || "dir"], { width: `${BX * esc}px`, height: `${BY * esc}px` });
     const g = svg("svg", { viewBox: `0 0 ${VW} ${VH}`, width: "100%", height: "100%" });
     const defs = svg("defs");
     const pat = svg("pattern", { id: `h${n}`, width: 4, height: 4, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" });
@@ -140,7 +145,7 @@
     });
     if (a.nome) {
       const r = texto(el("div", "a-rot", a.nome));
-      r.style.left = `${(x / VW) * 100}%`;
+      r.style.left = `${V ? Math.max(28, (x / VW) * 100) : (x / VW) * 100}%`;
       r.style.top = `${((CHAO + 16) / VH) * 100}%`;
       S.box.appendChild(r);
       S.tl.fromTo(r, { opacity: 0 }, { opacity: 1, duration: 0.4, immediateRender: false }, S.at + 0.5);

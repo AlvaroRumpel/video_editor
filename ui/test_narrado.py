@@ -1114,12 +1114,13 @@ def test_validar_tema_e_detalhe_ok(tmp_path):
     assert _erros(tmp_path, _ep_tema()) == []
 
 
-def test_icones_do_python_sao_os_42_do_spec():
-    assert len(narrado.ICONES) == 42 and len(set(narrado.ICONES)) == 42
+def test_icones_do_python_sao_os_49_do_spec():
+    assert len(narrado.ICONES) == 49 and len(set(narrado.ICONES)) == 49
     for nome in ("nuvem_chuva", "relampago", "ondas", "vento", "caveira", "carimbo", "calendario", "regua", "lupa", "balanca",
                  "martelo", "telegrama", "bandeira", "bussola", "ampulheta", "interrogacao", "moeda", "barril", "mala",
                  "jornal", "relogio",
-                 "carta", "loja", "porta", "lua", "notas", "trompete", "distintivo", "vela"):      # noir (spec 2026-10-18)
+                 "carta", "loja", "porta", "lua", "notas", "trompete", "distintivo", "vela",      # noir (spec 2026-10-18)
+                 "chamine", "vaca", "cao", "corda", "telha", "sino", "aviao"):                    # sítio (spec 2026-11-16)
         assert nome in narrado.ICONES
 
 

@@ -194,6 +194,47 @@
     C(g, 0, 0, r0, { fill: ACENTO, stroke: PRETO, w: 1.6 });
   }
 
+  // ---------- peças de sítio e casa rural (spec 2026-11-16)
+  function desenhaCasa(g, o = {}) {                                         // casa de fazenda com chaminé (base em y=0, largura ~124, centro x=0)
+    P(g, "M-62 0V-58H62V0Z", { fill: o.fill || PRETO, w: 2.4 });
+    HACH(g, "M0 -58H62V0H0Z");
+    P(g, "M-74 -54L0 -118L74 -54Z", { fill: "#2a251c", w: 2.6 });
+    P(g, "M-60 -66L0 -108L60 -66", { stroke: CREME, w: 2.4, op: 0.55 });    // neve no telhado
+    const cham = R(g, 30, -124, 14, 46, { fill: PRETO, w: 2 });
+    const jan = [-34, 14].map((x) => {
+      R(g, x, -44, 22, 24, { fill: "#0f0d0a", w: 1.6 });
+      const l = R(g, x + 2, -42, 18, 20, { fill: LUZ, stroke: null });
+      oc(l);
+      P(g, `M${x + 11} -44V-20M${x} -32H${x + 22}`, { w: 1, op: 0.7 });
+      return l;
+    });
+    return { cham, jan, topo: [37, -126] };
+  }
+  function desenhaVaca(g, o = {}) {                                         // vaca de perfil virada à esquerda, base em y=0, largura ~110
+    const cor = o.fill || PRETO;
+    P(g, "M-34 -20V0M-22 -20V0M24 -20V0M36 -20V0", { w: 5 });
+    g.appendChild(svg("ellipse", { cx: 0, cy: -36, rx: 46, ry: 20, fill: cor, stroke: TINTA, "stroke-width": SW }));
+    HACH(g, "M8 -54Q30 -50 34 -36Q22 -26 6 -30Z");
+    P(g, "M44 -42Q58 -36 54 -14", { w: 2 });
+    const rabo = G(g);
+    P(rabo, "M54 -14L56 -8", { w: 4 });
+    const cab = G(g);
+    P(cab, "M-40 -48L-62 -44Q-72 -36 -68 -26L-52 -24Q-44 -30 -40 -36Z", { fill: cor, w: SW });
+    P(cab, "M-46 -50L-50 -60M-40 -48L-38 -58", { w: 2.4 });
+    C(cab, -56, -40, 2, { fill: TINTA, stroke: null });
+    return { cab, rabo };
+  }
+  function desenhaCao(g) {                                                   // cão de perfil virado à direita, focinho baixo, base em y=0
+    P(g, "M-22 -14V0M-12 -14V0M14 -14V0M22 -14V0", { w: 4 });
+    g.appendChild(svg("ellipse", { cx: 0, cy: -22, rx: 28, ry: 11, fill: PRETO, stroke: TINTA, "stroke-width": SW }));
+    const rabo = P(g, "M-26 -26Q-38 -38 -34 -48", { w: 3 });
+    const cab = G(g);
+    P(cab, "M22 -28Q34 -32 40 -20L50 -6Q46 0 38 -4L26 -12Z", { fill: PRETO, w: SW });
+    P(cab, "M30 -26Q26 -14 32 -12", { w: 2, op: 0.8 });
+    C(cab, 49, -6, 2.6, { fill: TINTA, stroke: null });
+    return { cab, rabo };
+  }
+
   // ---------- ícones: (g, T = {tl, t, d}, o = {texto}) → desenha em g e agenda a animação em T.tl
   const ICONES = {
     barraca(g, T) {
@@ -964,6 +1005,119 @@
       tl.fromTo(int, { scaleY: 0.85, scaleX: 1.1 }, { scaleY: 1.1, scaleX: 0.9, duration: 0.31, yoyo: true, repeat: rep(T, 0.31), ease: "sine.inOut", immediateRender: false }, t);
       tl.fromTo(halo, { opacity: 0.25 }, { opacity: 0.55, duration: 0.37, yoyo: true, repeat: rep(T, 0.37), ease: "sine.inOut", immediateRender: false }, t);
     },
+    // ---------- sítio (spec 2026-11-16)
+    chamine(g, T) {
+      const { tl, t } = T;
+      P(g, "M-78 66H78", { w: 1.6, op: 0.6 });
+      const casa = G(g, "translate(-6 66) scale(0.92)");
+      const { jan } = desenhaCasa(casa);
+      vis(tl, jan[1], t + 0.3, 0.3);
+      tl.fromTo(jan[1], { opacity: 0.55 }, { opacity: 1, duration: 0.23, yoyo: true, repeat: rep(T, 0.23, 0.6), ease: "sine.inOut", immediateRender: false }, t + 0.6);
+      for (let i = 0; i < 5; i++) {                                         // fumaça subindo da chaminé
+        const f = C(g, 28, -50, 6, { fill: "#52432f", stroke: TINTA, w: 1.2 });
+        oc(f);
+        tl.fromTo(f, { x: 0, y: 0, scale: 0.6, opacity: 0.9 }, { x: -26 - i * 3, y: -34, scale: 2.1, opacity: 0, duration: 1.8, repeat: rep(T, 1.8, i * 0.36), ease: "power1.out", immediateRender: false }, t + i * 0.36);
+      }
+    },
+    vaca(g, T) {
+      const { tl, t } = T;
+      P(g, "M-78 56H78", { w: 1.6, op: 0.6 });
+      P(g, "M-60 56Q-50 44 -40 56M30 56Q42 46 52 56", { w: 1.2, op: 0.5 });    // feno no chão
+      const v = G(g, "translate(10 56)");
+      const { cab, rabo } = desenhaVaca(v);
+      ori(cab, -42, -42);
+      ori(rabo, 54, -14);
+      tl.fromTo(cab, { rotation: -4 }, { rotation: 7, duration: 0.8, yoyo: true, repeat: rep(T, 0.8), ease: "sine.inOut", immediateRender: false }, t);
+      tl.fromTo(rabo, { rotation: -16 }, { rotation: 16, duration: 0.5, yoyo: true, repeat: rep(T, 0.5), ease: "sine.inOut", immediateRender: false }, t);
+      [0, 1, 2].forEach((i) => {                                            // mugido baixo
+        const a = P(g, `M${-62 - i * 8} ${-4 - i * 6}Q${-70 - i * 9} ${8} ${-62 - i * 8} ${20 + i * 6}`, { stroke: ACENTO, w: 2 });
+        oc(a);
+        tl.fromTo(a, { opacity: 0 }, { keyframes: { opacity: [0, 0.8, 0], easeEach: "none" }, duration: 1.4, repeat: rep(T, 1.4, 0.4 + i * 0.2), immediateRender: false }, t + 0.4 + i * 0.2);
+      });
+    },
+    cao(g, T) {
+      const { tl, t } = T;
+      P(g, "M-78 50H78", { w: 1.6, op: 0.6 });
+      const mov = G(g), c = G(mov, "translate(-20 50)");
+      const { cab, rabo } = desenhaCao(c);
+      ori(cab, 24, -20);
+      ori(rabo, -26, -26);
+      tl.fromTo(mov, { x: -14 }, { x: 22, duration: 1.2, yoyo: true, repeat: rep(T, 1.2), ease: "sine.inOut", immediateRender: false }, t);
+      tl.fromTo(cab, { rotation: -4 }, { rotation: 8, duration: 0.18, yoyo: true, repeat: rep(T, 0.18), ease: "sine.inOut", immediateRender: false }, t);
+      tl.fromTo(rabo, { rotation: -10 }, { rotation: 10, duration: 0.3, yoyo: true, repeat: rep(T, 0.3), ease: "sine.inOut", immediateRender: false }, t);
+      const q = TX(g, 46, -26, "?", 40, { cor: ACENTO });
+      oc(q);
+      vis(tl, q, t + Math.min(1.2, T.d * 0.5), 0.3);
+    },
+    corda(g, T) {
+      const { tl, t } = T;
+      R(g, -74, -72, 148, 14, { fill: "#2a251c", w: 2 });
+      HACH(g, "M-74 -72H74V-58H-74Z");
+      const r = G(g);
+      P(r, "M0 -58Q6 -20 0 10Q-6 36 0 58", { w: 6, stroke: "#52432f" });
+      const tr = P(r, "M0 -58Q6 -20 0 10Q-6 36 0 58", { w: 2, stroke: TINTA });
+      tr.setAttribute("stroke-dasharray", "4 5");
+      C(r, 0, 60, 6, { fill: "#52432f", stroke: TINTA, w: 1.6 });
+      ori(r, 0, -58);
+      tl.fromTo(r, { rotation: -7 }, { rotation: 7, duration: 1.3, yoyo: true, repeat: rep(T, 1.3), ease: "sine.inOut", immediateRender: false }, t);
+      P(g, "M-60 74Q-20 66 20 72Q50 76 70 70", { w: 1.4, op: 0.5 });       // palha no chão
+    },
+    telha(g, T) {
+      const { tl, t } = T;
+      const luz = R(g, -14, -10, 28, 20, { fill: LUZ, stroke: null });
+      oc(luz);
+      let solta = null;
+      for (let lin = 0; lin < 5; lin++) for (let col = 0; col < 5; col++) {
+        const x = -70 + col * 28 + (lin % 2 ? 14 : 0), y = -50 + lin * 20;
+        if (x > 60) continue;
+        const tg = G(g);
+        P(tg, `M${x} ${y}H${x + 28}V${y + 16}Q${x + 14} ${y + 24} ${x} ${y + 16}Z`, { fill: lin === 2 && col === 2 ? "#52432f" : "#2a251c", w: 1.6 });
+        if (lin === 2 && col === 2) solta = tg;
+      }
+      ori(solta, 0, 0);
+      tl.fromTo(solta, { x: 0, y: 0, rotation: 0 }, { x: 18, y: 26, rotation: 14, duration: 0.7, ease: "power2.inOut", immediateRender: false }, t + 0.5);
+      vis(tl, luz, t + 0.7, 0.3);
+      tl.fromTo(luz, { opacity: 0.6 }, { opacity: 1, duration: 0.5, yoyo: true, repeat: rep(T, 0.5, 1.1), ease: "sine.inOut", immediateRender: false }, t + 1.1);
+      KIT.cue(t + 0.5, "tique", -12);
+    },
+    sino(g, T) {
+      const { tl, t } = T;
+      P(g, "M-40 -66H40", { w: 4 });
+      const s = G(g);
+      P(s, "M0 -66V-56", { w: 3 });
+      P(s, "M-10 -56Q-30 -52 -32 -10Q-34 14 -48 22H48Q34 14 32 -10Q30 -52 10 -56Z", { fill: "#2a251c", w: 2.4 });
+      HACH(s, "M0 -56Q30 -52 32 -10Q34 14 48 22H0Z");
+      const bad = C(s, 0, 30, 7, { fill: ACENTO, stroke: TINTA, w: 1.4 });
+      void bad;
+      ori(s, 0, -66);
+      tl.fromTo(s, { rotation: -16 }, { rotation: 16, duration: 0.7, yoyo: true, repeat: rep(T, 0.7), ease: "sine.inOut", immediateRender: false }, t);
+      [-1, 1].forEach((lado) => [0, 1].forEach((i) => {
+        const a = P(g, `M${lado * (56 + i * 10)} ${-20}Q${lado * (66 + i * 12)} ${0} ${lado * (56 + i * 10)} ${20}`, { stroke: ACENTO, w: 2 });
+        oc(a);
+        tl.fromTo(a, { opacity: 0 }, { keyframes: { opacity: [0, 0.9, 0], easeEach: "none" }, duration: 1.4, repeat: rep(T, 1.4, 0.35 + i * 0.15), immediateRender: false }, t + 0.35 + i * 0.15 + (lado > 0 ? 0.7 : 0));
+      }));
+      KIT.cue(t + 0.35, "ping", -14);
+    },
+    aviao(g, T) {
+      const { tl, t } = T;
+      P(g, "M-78 64H-54V44H-40V64H-20V36H-4V64H16V48H34V64H52V40H64V64H78", { w: 1.8, fill: PRETO });
+      const a = G(g);
+      P(a, "M-30 0H30L40 -4L30 -8H-22L-34 -18H-40L-34 -4Z", { fill: "#2a251c", w: 2 });
+      P(a, "M-6 -4L-20 10H-12L6 -4Z", { fill: "#2a251c", w: 1.6 });
+      tl.fromTo(a, { x: -120, y: -48 }, { x: 120, y: -54, duration: T.d, ease: "none", immediateRender: false }, t);
+      [0.25, 0.45, 0.65].forEach((f, i) => {
+        const x0 = -120 + 240 * f;
+        const bo = R(g, x0 - 2, -46, 4, 9, { fill: TINTA, stroke: null });
+        oc(bo);
+        tl.fromTo(bo, { opacity: 1, y: 0 }, { y: 96, duration: 0.7, ease: "power1.in", immediateRender: false }, t + T.d * f);
+        tl.set(bo, { opacity: 0 }, t + T.d * f + 0.7);
+        const fl = C(g, x0, 56, 6, { fill: LUZ, stroke: ACENTO, w: 1.6 });
+        oc(fl);
+        tl.fromTo(fl, { opacity: 0.9, attr: { r: 4 } }, { opacity: 0, attr: { r: 26 }, duration: 0.6, ease: "power2.out", immediateRender: false }, t + T.d * f + 0.7);
+        void i;
+      });
+      KIT.cue(t + 0.1, "whoosh", -12);
+    },
   };
 
   // ---------- beat detalhe: caixa HUD com o ícone; fixo na tela, no ponto do mapa ou preso ao navio do tema
@@ -1008,5 +1162,5 @@
 
   window.__icones = ICONES;
   window.__tinta = { TINTA, PRETO, ACENTO, VERM, LUZ, CREME, A, G, P, C, R, TX, HACH, oc, ori, vis, some, traco, rep, NUM, defs, desenhaNavio, desenhaLua, desenhaTrompete, nota, flutua, brilho, rnd,
-    nevar, desenhaBarraca, desenhaPinheiro, desenhaChama, trefolio };
+    nevar, desenhaBarraca, desenhaPinheiro, desenhaChama, trefolio, desenhaCasa, desenhaVaca, desenhaCao };
 })();

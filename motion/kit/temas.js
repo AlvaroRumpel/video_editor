@@ -48,6 +48,52 @@
     return { luz, fig };
   };
 
+  const sitioSotao = (S) => {                                                        // corte do sótão: palha marcada, corda, telhas fora, luz de lanterna procurando, passos
+      const { tl, g } = S;
+      R(g, 96, 480, 608, 110, { fill: PRETO, w: 2.4 });                 // a casa embaixo do sótão
+      HACH(g, "M400 480H704V590H400Z");
+      for (const x of [150, 300, 470, 620]) R(g, x, 508, 40, 46, { fill: "#0f0d0a", w: 1.6 });
+      R(g, 560, 120, 34, 120, { fill: PRETO, w: 2.4 });                  // chaminé
+      P(g, "M60 480L400 110L740 480Z", { fill: "#14110d", w: 3 });
+      P(g, "M120 480L400 176L680 480", { w: 1.2, op: 0.4 });
+      for (let i = 1; i < 12; i++) {                                     // fiadas de telha nas duas águas
+        const f = i / 12, y = 110 + 370 * f;
+        P(g, `M${400 - 340 * f} ${y}l-18 -6M${400 + 340 * f} ${y}l18 -6`, { stroke: CREME, w: 2, op: 0.5 });
+      }
+      P(g, "M40 480H760", { w: 6 });
+      HACH(g, "M40 480H760V500H40Z");
+      for (const x of [230, 400, 570]) P(g, `M${x} 480V${x === 400 ? 116 : 300}`, { w: 2, op: 0.5 });
+      const telhas = [[560, 286], [610, 340]].map(([x, y], i) => {          // duas telhas fora do lugar
+        const vao = P(g, `M${x - 14} ${y - 15}L${x + 14} ${y + 15}`, { stroke: LUZ, w: 9 });
+        oc(vao);
+        vis(tl, vao, S.at(2.2 + i * 1.4), 0.4);
+        return vao;
+      });
+      void telhas;
+      g.appendChild(svg("ellipse", { cx: 190, cy: 468, rx: 110, ry: 20, fill: "#52432f", stroke: TINTA, "stroke-width": 1.6 }));
+      HACH(g, "M80 468H300V488H80Z");
+      const marca = g.appendChild(svg("ellipse", { cx: 196, cy: 462, rx: 52, ry: 8, fill: "#1c1812", stroke: null }));
+      oc(marca);
+      vis(tl, marca, S.at(1.2), 0.6);
+      const corda = G(g);
+      P(corda, "M500 300Q508 390 500 480V560", { w: 6, stroke: "#52432f" });
+      ori(corda, 500, 300);
+      tl.fromTo(corda, { rotation: -3 }, { rotation: 3, duration: 1.6, yoyo: true, repeat: LOOP(1.6), ease: "sine.inOut", immediateRender: false }, S.at(0.4));
+      R(g, 470, 478, 60, 6, { fill: "#0b0a08", stroke: null });
+      const luz = G(g);
+      C(luz, 0, 0, 70, { fill: "url(#k-halo)", stroke: null }).setAttribute("opacity", 0.75);
+      C(luz, 0, 0, 6, { fill: LUZ, stroke: ACENTO, w: 1.6 });
+      oc(luz);
+      vis(tl, luz, S.at(0.8), 0.4);
+      tl.fromTo(luz, { x: 330, y: 470 }, { keyframes: { x: [330, 330, 180, 600, 330], y: [470, 420, 410, 420, 470], easeEach: "sine.inOut" }, duration: 9.6, repeat: LOOP(9.6), immediateRender: false }, S.at(0.8));
+      for (let i = 0; i < 6; i++) {                                         // passos ouvidos (marcas que acendem e somem)
+        const x = 640 - i * 70, p = P(g, `M${x - 10} 456Q${x} 444 ${x + 10} 456`, { stroke: ACENTO, w: 2.4 });
+        oc(p);
+        tl.fromTo(p, { opacity: 0 }, { keyframes: { opacity: [0, 1, 0], easeEach: "none" }, duration: 1.2, repeat: LOOP(6), repeatDelay: 4.8, immediateRender: false }, S.at(1.6 + i * 0.6));
+      }
+      S.navio = () => S.pos(400, 300);
+    };
+
   // ---------- modelos: (S) => void. S.g = <g> em 800x600; S.at(rel) = t0 + rel; S.pos(x, y) = ponto da caixa em px de tela
   const MODELOS = {
     corte_brigue(S) {
@@ -850,6 +896,94 @@
       tl.fromTo(gm, { opacity: 0 }, { opacity: 1, duration: 0.5, immediateRender: false }, S.t0);
       if (S.final) tl.to(gm, { opacity: 0, duration: 0.4 }, S.t1 - 0.4);
     } },
+    // ---------- sítio (spec 2026-11-16): sem corpos, sem rostos, sem arma; pessoas só como pegadas e luz de lanterna
+    sitio_noite(S) {
+      const { tl, g, b } = S, v = b.var || "pegadas";
+      if (v === "sotao") return sitioSotao(S);
+      estrelas(S, g, [[40, 50, 4], [160, 90, 5], [300, 40, 4], [420, 110, 4], [560, 60, 5], [740, 100, 4], [250, 150, 4]]);
+      luaGrande(S, g, 690, 90, 0.5);
+      P(g, "M0 420Q400 396 800 424", { stroke: CREME, w: 3 });
+      [[60, 470, 90], [240, 500, 120], [470, 470, 80], [600, 520, 140], [120, 550, 100], [380, 560, 110]].forEach(([x, y, w]) =>
+        P(g, `M${x} ${y}Q${x + w / 2} ${y - 8} ${x + w} ${y}`, { stroke: CREME, w: 1.4, op: 0.4 }));   // neve no campo
+      [[40, 424, 0.7], [92, 418, 0.9], [140, 422, 0.62], [186, 416, 0.8], [18, 430, 0.5]].forEach(([x, y, h]) => K.desenhaPinheiro(G(g, `translate(${x} ${y})`), h));
+      // galpão (com a porta do celeiro) colado à casa
+      P(g, "M300 412V318H470V412Z", { fill: PRETO, w: 2.4 });
+      HACH(g, "M300 318H470V412H300Z");
+      P(g, "M288 322L384 268L482 300V322Z", { fill: "#2a251c", w: 2.4 });
+      R(g, 352, 352, 52, 60, { fill: "#0f0d0a", w: 2 });
+      P(g, "M352 352L404 412M404 352L352 412", { w: 1.4, op: 0.6 });
+      const casa = G(g, "translate(560 412) scale(1.25)");
+      const { jan } = K.desenhaCasa(casa);
+      if (v === "pegadas") {
+        const trilha = svg("path", { d: "M150 520Q260 470 378 414" });
+        g.appendChild(trilha);
+        const L = trilha.getTotalLength();
+        for (let i = 0; i < 14; i++) {
+          const q = trilha.getPointAtLength((i / 13) * L), lado = i % 2 ? 5 : -5;
+          const p = g.appendChild(svg("ellipse", { cx: q.x, cy: q.y + lado, rx: 5, ry: 2.8, fill: "#0b0a08", stroke: CREME, "stroke-width": 1.2 }));
+          oc(p);
+          vis(tl, p, S.at(1.0 + i * 0.36), 0.2);
+        }
+        const fim = P(g, "M378 404V384", { stroke: ACENTO, w: 3 });    // pegadas param na porta
+        oc(fim);
+        vis(tl, fim, S.at(1.0 + 14 * 0.36), 0.3);
+        KIT.cue(S.at(1.0), "tique", -16);
+        K.nevar(tl, g, S.at(0.2), S.at(27), { x0: 20, x1: 800, y0: 0, y1: 580, n: 22, r: 2.2, ciclo: 5, deriva: -30, sem: 7 });
+      } else {                                                              // fumaca: chaminé fumega, forno aceso, luz no bosque
+        jan.forEach((l, i) => {
+          vis(tl, l, S.at(0.6 + i * 0.4), 0.4);
+          tl.fromTo(l, { opacity: 0.5 }, { opacity: 0.95, duration: 0.27 + i * 0.1, yoyo: true, repeat: LOOP(0.27), ease: "sine.inOut", immediateRender: false }, S.at(1.0 + i * 0.4));
+        });
+        const [cx, cy] = [560 + 37 * 1.25, 412 - 126 * 1.25];
+        for (let i = 0; i < 6; i++) {
+          const f = C(g, cx, cy, 9, { fill: "#52432f", stroke: TINTA, w: 1.4 });
+          oc(f);
+          tl.fromTo(f, { x: 0, y: 0, scale: 0.6, opacity: 0.85 }, { x: -60 - i * 6, y: -90, scale: 2.6, opacity: 0, duration: 3.2, repeat: LOOP(3.2), ease: "power1.out", immediateRender: false }, S.at(0.4 + i * 0.53));
+        }
+        const lan = G(g);
+        C(lan, 120, 380, 30, { fill: "url(#k-halo)", stroke: null }).setAttribute("opacity", 0.9);
+        C(lan, 120, 380, 5, { fill: LUZ, stroke: ACENTO, w: 1.6 });
+        oc(lan);
+        for (let k = 0; k < 4; k++) {                                       // luz acende e apaga no bosque
+          const at = S.at(2.5 + k * 5.5);
+          tl.fromTo(lan, { opacity: 0 }, { opacity: 1, duration: 0.15, immediateRender: false }, at);
+          tl.to(lan, { opacity: 0, duration: 0.3 }, at + 1.6);
+        }
+      }
+      S.navio = () => S.pos(378, 380);
+    },
+
+
+    paredes_som(S) {                                                        // teste dos gritos: som no estábulo não atravessa a parede grossa
+      const { tl, g } = S;
+      P(g, "M40 470H760", { w: 4 });
+      P(g, "M40 470V170H760V470", { w: 2.4 });
+      P(g, "M20 176L400 70L780 176", { w: 2.6 });
+      R(g, 400, 170, 70, 300, { fill: "#2a251c", w: 2.4 });               // parede grossa
+      HACH(g, "M400 170H470V470H400Z");
+      const v = G(g, "translate(220 470) scale(1.3)");
+      K.desenhaVaca(v);
+      P(g, "M560 470V420H720V470M570 420V400H630V420", { w: 2.2, fill: PRETO });   // cama no quarto da empregada
+      const vela = G(g, "translate(690 386)");
+      R(vela, -5, 0, 10, 30, { fill: CREME, stroke: null });
+      const { ext } = K.desenhaChama(vela, 0.7);
+      ori(ext, 0, 0);
+      tl.fromTo(ext, { skewX: -2 }, { skewX: 2, duration: 0.9, yoyo: true, repeat: LOOP(0.9), ease: "sine.inOut", immediateRender: false }, S.at(0.3));
+      for (let i = 0; i < 4; i++) {                                         // ondas saem do estábulo e morrem na parede
+        const o = P(g, "M0 -70Q36 0 0 70", { stroke: ACENTO, w: 3 });
+        oc(o);
+        tl.fromTo(o, { x: 260, y: 330, opacity: 1, scale: 0.4 }, { x: 392, opacity: 0, scale: 1.4, duration: 1.6, repeat: LOOP(6.4), repeatDelay: 4.8, ease: "power1.out", immediateRender: false }, S.at(0.8 + i * 1.6));
+      }
+      const pts = [0, 1, 2].map((i) => {                                     // do outro lado: silêncio
+        const c = C(g, 600 + i * 22, 300, 4, { fill: TINTA, stroke: null });
+        oc(c);
+        vis(tl, c, S.at(2.0 + i * 0.4), 0.3);
+        return c;
+      });
+      void pts;
+      KIT.cue(S.at(0.8), "whoosh", -14);
+      S.navio = () => S.pos(435, 300);
+    },
   };
   const ALIAS = { tempestade_rota: ["rota_mapa", "tempestade"] };
 
