@@ -17,7 +17,7 @@ const putJSON = (path, params, body) =>
 const escapeHtml = s => String(s).replace(/[&<>"']/g,
   c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-const TABS = ['board', 'edicao', 'aprovacao', 'docs', 'custos', 'linha'];
+const TABS = ['board', 'edicao', 'aprovacao', 'midia', 'docs', 'custos', 'linha'];
 const FOLHAS = ['broll', 'clips', 'conceitos', 'overlays', 'layouts', 'traducao'];   // campo `folha` do pedido waiting_reply
 const STATUS_LABEL = { pendente: 'pendente', andamento: 'em andamento', fim: 'ok',
   espera: 'esperando você', pulada: 'pulada', falha: 'falha' };
@@ -138,9 +138,10 @@ async function loadProjectInner(pid) {
   S.globalQueue = gq; S.activity = act; S.budget = bud;
   if (novo) { S.selected = null; S.docsPid = null; el('instr-context').textContent = 'instrução geral'; }
   const v = el('player');
-  el('no-preview').hidden = S.proj.has_preview;
-  if (S.proj.has_preview)
-    v.src = api('/api/video', { id: pid, kind: 'preview' });
+  const kind = proj.has_preview ? 'preview' : proj.has_final ? 'final' : null;   // sem preview: toca o final
+  el('no-preview').hidden = !!kind;
+  const src = kind && api('/api/video', { id: pid, kind }).href;
+  if (src) { if (v.src !== src) v.src = src; }
   else if (v.getAttribute('src')) v.removeAttribute('src');
   renderAll();
   if (novo || !S.es) connectSSE(pid);
@@ -240,8 +241,8 @@ function renderCutList() {
       : queueTargetsSegment(queue, i) ? 'status-pending' : '';
     return `<div class="cut-row ${cls}" data-i="${i}">
       <span class="cut-label">#${i}  ${fmtTime(r.start)}–${fmtTime(r.end)}</span>
-      <button class="cut-up" data-i="${i}" title="Aprovar corte (marca verde; Ctrl+Z desfaz)">👍</button>
-      <button class="cut-down" data-i="${i}" title="Vetar corte — pede revisão/remoção pro Claude">👎</button>
+      <button class="cut-up" data-i="${i}" title="Aprovar corte (marca verde; Ctrl+Z desfaz)">✓</button>
+      <button class="cut-down" data-i="${i}" title="Vetar corte — pede revisão/remoção pro Claude">✕</button>
     </div>`;
   }).join('');
 }
@@ -676,7 +677,8 @@ function renderAll() {
   renderProgress();
   renderBudget();
   const tab = body.dataset.tab;
-  if (tab === 'board') renderBoard();
+  if (tab === 'board') { renderHero(); renderBoard(); }
+  if (tab === 'midia') renderMidia();
   if (tab === 'custos') renderCustosTab();
   if (tab === 'aprovacao') renderFolha();
   if (tab === 'linha' && linhaDados.pid !== S.pid) renderLinha(true);   // 1º load do projeto; mudanças vêm pelo SSE
@@ -702,7 +704,8 @@ function renderTabs() {
 
 function renderTab(tab, prev) {
   renderTabs();
-  if (tab === 'board') renderBoard();
+  if (tab === 'board') { renderHero(); renderBoard(); }
+  else if (tab === 'midia') renderMidia();
   else if (tab === 'custos') renderCustosTab();
   else if (tab === 'linha') renderLinha(true);
   else if (tab === 'docs') { S.docsPid = S.pid; renderDocsTab(); }
@@ -711,87 +714,7 @@ function renderTab(tab, prev) {
     requestAnimationFrame(() => { fitView(); renderTimeline(); });
 }
 
-// ---------------------------------------------------------------------
-// Fila viva, render/progresso, formatos, novo vídeo (Task 9)
-// ---------------------------------------------------------------------
-
-const STATUS_ICON = { pending: '⏳', executing: '▶', waiting_reply: '❓', done: '✅', failed: '❌', cancelado: '🚫' };
-
-function renderActivity() {
-  const a = S.activity || {};
-  const box = el('activity-box');
-  if (!box) return;
-  const fresh = a.ts && (Date.now() - new Date(a.ts).getTime()) < 10 * 60 * 1000;
-  box.hidden = !(a.atual && fresh);
-  if (box.hidden) return;
-  el('activity-now-text').textContent = a.atual;
-  el('activity-prev').hidden = !a.anterior;
-  if (a.anterior) el('activity-prev-text').textContent = a.anterior;
-}
-
-function renderQueue() {
-  renderActivity();
-  const projEntries = S.proj
-    ? (S.proj.queue || []).map(e => ({ ...e, _scope: 'proj' }))
-    : (S.lib.items || []).flatMap(p => (p.fila || []).map(e => ({ ...e, _scope: p.id, _nome: p.name })));
-  const globalEntries = (S.globalQueue || []).map(e => ({ ...e, _scope: 'global' }));
-  const merged = projEntries.concat(globalEntries).sort((a, b) => b.id - a.id);
-  // rascunhos de resposta sobrevivem ao redesenho (poll da biblioteca, SSE)
-  const rkey = t => t.dataset.scope + ':' + t.dataset.qid;
-  const drafts = {};
-  el('queue-panel').querySelectorAll('.queue-reply-input').forEach(t => { if (t.value) drafts[rkey(t)] = t.value; });
-  const ae = document.activeElement;
-  const focused = ae && ae.classList.contains('queue-reply-input') ? rkey(ae) : null;
-  el('queue-panel').innerHTML = merged.length ? merged.map(e => {
-    const icon = STATUS_ICON[e.status] || '';
-    const prefix = e._scope === 'global' ? '[novo] ' : e._nome ? `[${escapeHtml(e._nome)}] ` : '';
-    const sub = e.resultado ? `<div class="queue-sub">${escapeHtml(e.resultado)}</div>` : '';
-    const replySent = e.reply && e.status !== 'waiting_reply'
-      ? `<div class="queue-sub queue-you">você: ${escapeHtml(e.reply)}${e.status === 'pending' ? ' — aguardando o Claude retomar' : ''}</div>` : '';
-    const reply = e.status === 'waiting_reply' ? `<div class="queue-reply">
-        <textarea class="queue-reply-input" data-qid="${e.id}" data-scope="${escapeHtml(e._scope)}" placeholder="responder... (Enter envia, Ctrl+Enter quebra linha)" rows="2"></textarea>
-        <button class="queue-reply-send" data-qid="${e.id}" data-scope="${escapeHtml(e._scope)}">Enviar</button>
-      </div>` : '';
-    return `<div class="queue-row">
-      <div class="queue-main"><span class="queue-icon">${icon}</span><span class="queue-text">${prefix}${escapeHtml(e.text || e.type)}</span></div>
-      ${sub}${replySent}${reply}
-    </div>`;
-  }).join('') : '<div class="queue-empty">fila vazia</div>';
-  el('queue-panel').querySelectorAll('.queue-reply-input').forEach(t => {
-    if (drafts[rkey(t)]) t.value = drafts[rkey(t)];
-    if (rkey(t) === focused) t.focus();
-  });
-}
-
-function sendReply(qid, text, scope) {
-  const pid = scope === 'global' ? '_global' : scope === 'proj' ? S.pid : scope;
-  return postJSON('/api/reply', { id: pid }, { qid, text })
-    .then(r => {
-      if (!r.ok) throw new Error('resposta: HTTP ' + r.status);
-      return S.pid ? loadProject(S.pid) : loadLibrary();
-    });
-}
-
-el('queue-panel').addEventListener('click', e => {
-  const btn = e.target.closest('.queue-reply-send');
-  if (!btn) return;
-  const input = btn.closest('.queue-reply').querySelector('.queue-reply-input');
-  const text = input.value.trim();
-  if (text) sendReply(+btn.dataset.qid, text, btn.dataset.scope).catch(e => console.warn(e));
-});
-el('queue-panel').addEventListener('keydown', e => {
-  if (e.key !== 'Enter' || !e.target.classList.contains('queue-reply-input')) return;
-  if (e.ctrlKey) {   // Ctrl+Enter = quebra de linha
-    const ta = e.target, p = ta.selectionStart;
-    ta.value = ta.value.slice(0, p) + '\n' + ta.value.slice(ta.selectionEnd);
-    ta.selectionStart = ta.selectionEnd = p + 1;
-    e.preventDefault();
-    return;
-  }
-  e.preventDefault();   // Enter puro = envia
-  const text = e.target.value.trim();
-  if (text) sendReply(+e.target.dataset.qid, text, e.target.dataset.scope).catch(err => console.warn(err));
-});
+// Fila/conversa: chat.js · Novo vídeo: novo.js · Docs: docs.js · Visão/Mídia: midia.js
 
 function fmtMSS(sec) {
   sec = Math.max(0, Math.round(sec || 0));
@@ -937,107 +860,6 @@ async function openFormatsModal() {
 
 el('btn-formats').addEventListener('click', openFormatsModal);
 
-async function openNewProjectModal() {
-  const [brutos, formats, brutosRef] = await Promise.all([getJSON('/api/brutos'), loadFormats(), getJSON('/api/brutos-ref')]);
-  el('modal').innerHTML = `
-    <div class="modal-box">
-      <button class="modal-close">×</button>
-      <h3>Novo vídeo</h3>
-      <label>Formato
-        <select id="new-formato">${formats.map(f => `<option value="${f.name}">${f.name}</option>`).join('')}
-          <option value="roteiro">roteiro (pesquisa + estrutura antes de gravar)</option>
-          <option value="pauta">pauta (ideias do mês com dados)</option>
-          <option value="referencia">referência (Reel/Short → conceitos de ad)</option></select>
-      </label>
-      <label>Bruto
-        <select id="new-bruto">${brutos.map(b => `<option value="${b}">${b}</option>`).join('')}</select>
-      </label>
-      <label>Nome
-        <input type="text" id="new-nome" placeholder="nome do vídeo">
-      </label>
-      <label>Descrição
-        <textarea id="new-descricao" placeholder="o que você quer no vídeo..."></textarea>
-      </label>
-      <label>Fontes
-        <input type="text" id="new-fontes" placeholder="projeto, links, docs de onde tirar as informações">
-      </label>
-      <label class="so-roteiro">Duração alvo (min)<input type="number" id="new-duracao" min="1" value="8"></label>
-      <label class="so-roteiro">Público<input type="text" id="new-publico" placeholder="ex.: estudantes de Direito, 1º ano"></label>
-      <label class="so-pauta">Marca<input type="text" id="new-marca" placeholder="anotus"></label>
-      <label class="so-pauta">Mês<input type="month" id="new-mes"></label>
-      <label class="so-ref">URL da referência<input type="text" id="new-ref-url" placeholder="https://www.instagram.com/reel/..."></label>
-      <label class="so-ref">ou arquivo em bruto/ref<select id="new-ref-arquivo"><option value="">—</option>${brutosRef.map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('')}</select></label>
-      <label class="so-ref">Marca<input type="text" id="new-ref-marca" placeholder="anotus"></label>
-      <button id="new-send" title="Envia o pedido pra fila do Claude">Enviar</button>
-      <div id="new-confirm" hidden>pedido enviado — veja a fila</div>
-    </div>`;
-  el('modal').hidden = false;
-  const ajustaCampos = () => {
-    const f = el('new-formato').value;
-    const isAds = f === 'padrao-ads', isRot = f === 'roteiro', isPauta = f === 'pauta', isRef = f === 'referencia';
-    const sel = el('new-bruto');
-    const has = sel.querySelector('option[value=""]');
-    if ((isAds || isRot || isPauta) && !has) sel.insertAdjacentHTML('afterbegin',
-      '<option value="" selected>— sem bruto —</option>');
-    if (!(isAds || isRot || isPauta) && has) has.remove();
-    sel.closest('label').hidden = isRot || isPauta || isRef;
-    el('modal').querySelectorAll('.so-roteiro').forEach(x => x.hidden = !isRot);
-    el('modal').querySelectorAll('.so-pauta').forEach(x => x.hidden = !isPauta);
-    el('modal').querySelectorAll('.so-ref').forEach(x => x.hidden = !isRef);
-    el('new-nome').closest('label').hidden = isPauta;
-    el('new-fontes').closest('label').hidden = isPauta || isRef;
-    el('new-descricao').placeholder = isRot ? 'tema do vídeo' : isPauta ? 'contexto do mês (opcional)'
-      : isRef ? 'briefing: o que o ad precisa dizer' : 'o que você quer no vídeo...';
-  };
-  el('new-formato').addEventListener('change', ajustaCampos);
-  ajustaCampos();
-  el('new-send').addEventListener('click', () => {
-    const formato = el('new-formato').value;
-    const body = { formato, nome: el('new-nome').value.trim(), descricao: el('new-descricao').value.trim(),
-                   fontes: el('new-fontes').value.trim(), bruto: el('new-bruto').value || null };
-    if (formato === 'roteiro') { body.duracao_min = +el('new-duracao').value; body.publico = el('new-publico').value.trim();
-      if (!body.descricao || !body.nome) return; }
-    else if (formato === 'pauta') { body.marca = el('new-marca').value.trim(); body.mes = el('new-mes').value;
-      if (!body.marca || !body.mes) return; }
-    else if (formato === 'referencia') {
-      body.origem = el('new-ref-url').value.trim() || (el('new-ref-arquivo').value ? 'bruto/ref/' + el('new-ref-arquivo').value : '');
-      body.marca = el('new-ref-marca').value.trim();
-      if (!body.origem || !body.nome) return; }
-    else if (!body.nome || (!body.bruto && !body.descricao)) return;
-    postJSON('/api/new-project', {}, body).then(() => { el('new-confirm').hidden = false; });
-  });
-}
-
-el('btn-new').addEventListener('click', openNewProjectModal);
-
-async function renderDocsTab() {
-  const pid = S.pid;
-  const docs = await getJSON('/api/docs', { id: pid });
-  if (S.pid !== pid) return;
-  const box = el('tab-docs');
-  box.innerHTML = `<div class="docs-body">
-      <div class="modal-formats-list">${docs.map(d =>
-        `<div class="modal-formats-item" data-name="${escapeHtml(d.name)}">${escapeHtml(d.name)}</div>`).join('')
-        || '<div class="modal-docs-empty">nenhum doc no projeto</div>'}</div>
-      <div class="modal-docs-view" id="docs-view"></div>
-    </div>`;
-  const show = async name => {
-    S.docsName = name;
-    if (name.endsWith('.png')) {
-      el('docs-view').innerHTML = '<img style="max-width:100%" src="' + api('/api/file', { id: pid, name }) + '">';
-    } else {
-      const d = await getJSON('/api/doc', { id: pid, name });
-      el('docs-view').innerHTML = d.html;   // servidor já escapou tudo
-    }
-    box.querySelectorAll('.modal-formats-item').forEach(it =>
-      it.classList.toggle('active', it.dataset.name === name));
-  };
-  box.querySelectorAll('.modal-formats-item').forEach(it =>
-    it.addEventListener('click', () => show(it.dataset.name)));
-  const ini = docs.find(d => d.name === S.docsName) || docs[0];
-  if (ini) show(ini.name);
-}
-
 function renderCustosTab() {
   const c = S.proj.custos || { usd: 0, creditos: 0 };
   const q = S.quadro || { etapas: [], fora_da_receita: [] };
@@ -1057,4 +879,4 @@ function renderCustosTab() {
   el('custos-tetos').onclick = openBudgetModal;
 }
 
-window.addEventListener('DOMContentLoaded', route);   // depois de library.js e board.js
+window.addEventListener('DOMContentLoaded', route);   // depois dos outros módulos

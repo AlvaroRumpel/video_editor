@@ -104,7 +104,105 @@ def doc(request: Request, id: str, name: str):
         raise HTTPException(400, "nome inválido")
     if not path.is_file():
         raise HTTPException(404, "doc não encontrado")
-    return {"name": name, "html": md_min.render(path.read_text(encoding="utf-8-sig", errors="replace"))}
+    raw = path.read_text(encoding="utf-8-sig", errors="replace")
+    return {"name": name, "html": md_min.render(raw), "raw": raw}
+
+
+@app.put("/api/doc")
+def doc_put(request: Request, id: str, name: str, body: dict):
+    """Usuário edita um .md existente pela UI. Não cria arquivo novo."""
+    if not DOC_NAME.fullmatch(name) or name.startswith("."):
+        raise HTTPException(400, "nome inválido")
+    proj = _proj(request, id)
+    path = proj / name
+    if path.resolve().parent != proj.resolve():
+        raise HTTPException(400, "nome inválido")
+    if not path.is_file():
+        raise HTTPException(404, "doc não encontrado")
+    content = body.get("content")
+    if not isinstance(content, str):
+        raise HTTPException(400, "content inválido")
+    tmp = path.with_suffix(".md.tmp")
+    tmp.write_bytes(content.encode("utf-8"))   # bytes: sem conversão de fim de linha no Windows
+    os.replace(tmp, path)
+    return {"ok": True}
+
+
+MEDIA_EXT = {".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime",
+             ".mp3": "audio/mpeg", ".wav": "audio/wav", ".m4a": "audio/mp4", ".ogg": "audio/ogg",
+             ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp",
+             ".gif": "image/gif"}
+MEDIA_RAIZ = {"_assets": "assets", "_export": "Export"}   # pastas da raiz liberadas além do projeto
+MIDIA_PULA = {"ui", "transcripts", "cache", "fontes", "node_modules", ".git", "__pycache__"}
+MIDIA_MAX = 400
+
+
+def _media_base(request: Request, id: str) -> Path:
+    if id in MEDIA_RAIZ:
+        return _root(request) / MEDIA_RAIZ[id]
+    return _proj(request, id)
+
+
+def _tipo_midia(p: Path):
+    t = MEDIA_EXT.get(p.suffix.lower())
+    return t.split("/")[0] if t else None
+
+
+@app.get("/api/media")
+def media(request: Request, id: str, path: str):
+    """Serve qualquer mídia de dentro do projeto (ou de assets/ e Export/ com id=_assets/_export)."""
+    base = _media_base(request, id)
+    alvo = base / path
+    if alvo.suffix.lower() not in MEDIA_EXT:
+        raise HTTPException(400, "tipo não suportado")
+    if not alvo.resolve().is_relative_to(base.resolve()):
+        raise HTTPException(400, "caminho inválido")
+    if not alvo.is_file():
+        raise HTTPException(404, "arquivo não encontrado")
+    return FileResponse(alvo, media_type=MEDIA_EXT[alvo.suffix.lower()])
+
+
+def _lista_midia(base: Path, fundo: int = 2) -> list:
+    out = []
+
+    def anda(d: Path, nivel: int):
+        try:
+            filhos = sorted(d.iterdir())
+        except OSError:
+            return
+        for p in filhos:
+            if len(out) >= MIDIA_MAX:
+                return
+            if p.is_dir():
+                if nivel < fundo and p.name not in MIDIA_PULA and not p.name.startswith("."):
+                    anda(p, nivel + 1)
+            elif _tipo_midia(p):
+                try:
+                    st = p.stat()
+                except OSError:
+                    continue
+                rel = p.relative_to(base).as_posix()
+                out.append({"path": rel, "tipo": _tipo_midia(p), "pasta": rel.rsplit("/", 1)[0] if "/" in rel else "",
+                            "mtime": st.st_mtime, "bytes": st.st_size})
+
+    anda(base, 0)
+    return out
+
+
+@app.get("/api/midia")
+def midia(request: Request, id: str):
+    """Inventário de mídia do projeto + trilhas da biblioteca + entregas em Export/ com o nome do projeto."""
+    proj = _proj(request, id)
+    root = _root(request)
+    arquivos = _lista_midia(proj)
+    st = pipeline.read_json(proj / "ui" / "state.json", {})
+    thumb = st.get("thumbnail") if isinstance(st.get("thumbnail"), str) else None
+    if not thumb or not (proj / thumb).is_file():
+        thumb = next((a["path"] for a in arquivos if a["pasta"] == "" and a["path"].lower().startswith("thumbnail")
+                      and a["tipo"] == "image"), None)
+    principal = next((n for n in ("final.mp4", "preview.mp4") if (proj / n).is_file()), None)
+    trilhas = [a for a in _lista_midia(root / "assets" / "music", fundo=0) if a["tipo"] == "audio"]
+    return {"arquivos": arquivos, "thumbnail": thumb, "principal": principal, "trilhas": trilhas}
 
 
 @app.get("/api/file")
@@ -183,7 +281,14 @@ def reply(request: Request, id: str, body: dict):
     queue = pipeline.read_json(qpath, [])
     for e in queue:
         if e["id"] == body.get("qid"):
+            agora = datetime.now(timezone.utc).isoformat()
+            hist = e.setdefault("historico", [])   # conversa do pedido: cada rodada pergunta → resposta
+            if e.get("resultado") or e.get("anexos"):
+                hist.append({"de": "claude", "texto": e.get("resultado") or "", "ts": agora,
+                             **({"anexos": e["anexos"]} if e.get("anexos") else {})})
             e["reply"] = body.get("text", "")
+            hist.append({"de": "voce", "texto": e["reply"], "ts": agora})
+            e.pop("anexos", None); e.pop("opcoes", None)   # respondido: o Claude regrava se perguntar de novo
             e["status"] = "pending"
             e.pop("folha", None)   # qualquer resposta consome a folha; o Claude regrava se perguntar de novo
             pipeline.atomic_write_json(qpath, queue)

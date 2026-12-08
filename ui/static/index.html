@@ -6,8 +6,12 @@
 <title>video_editor</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="chat.css">
+<link rel="stylesheet" href="midia.css">
+<link rel="stylesheet" href="docs.css">
+<link rel="stylesheet" href="home.css">
 </head>
 <body data-route="library" data-tab="board">
 <header>
@@ -29,19 +33,6 @@
   <span id="claude-status" class="offline" title="Fica verde quando uma sessão do Claude está escutando a fila">Claude offline</span>
 </header>
 <main>
-  <aside id="queue-pane">
-    <div class="pane-title">Fila</div>
-    <div id="activity-box" hidden>
-      <div id="activity-now"><span class="dot"></span><span id="activity-now-text"></span></div>
-      <div id="activity-prev" hidden>✓ <span id="activity-prev-text"></span></div>
-    </div>
-    <div id="queue-panel"></div>
-    <div id="instruction-pane" class="only-project">
-      <div id="instr-context">instrução geral</div>
-      <textarea id="instr-text" placeholder="o que fazer..."></textarea>
-      <button id="instr-send" title="Enviar instrução pro Claude (Ctrl+Enter). Ctrl+Z cancela o último pedido">Enviar</button>
-    </div>
-  </aside>
   <section id="library-view" class="only-library">
     <div id="lib-filters">
       <div id="lib-chips"></div>
@@ -57,9 +48,9 @@
   <section id="project-view" class="only-project">
     <div id="stepper"></div>
     <nav id="tabs">
-      <a data-tab="board">Board</a><a data-tab="edicao">Edição</a><a data-tab="aprovacao" hidden>Aprovação ❓</a><a data-tab="docs">Docs</a><a data-tab="custos">Custos</a><a data-tab="linha">Linha do tempo</a>
+      <a data-tab="board">Visão</a><a data-tab="edicao">Edição</a><a data-tab="aprovacao" hidden>Aprovação</a><a data-tab="midia">Mídia</a><a data-tab="docs">Docs</a><a data-tab="custos">Custos</a><a data-tab="linha">Histórico</a>
     </nav>
-    <div id="tab-board" class="tab-pane"></div>
+    <div id="tab-board" class="tab-pane"><div id="visao-hero"></div><div id="board-body"></div></div>
     <div id="tab-edicao" class="tab-pane">
       <section id="player-pane">
         <div id="stage">
@@ -72,17 +63,36 @@
         <div id="cut-list" title="Clique num corte pra ver o trecho no player"></div>
       </aside>
     </div>
+    <div id="tab-midia" class="tab-pane"></div>
     <div id="tab-docs" class="tab-pane"></div>
     <div id="tab-custos" class="tab-pane"></div>
     <div id="tab-aprovacao" class="tab-pane"></div>
     <div id="tab-linha" class="tab-pane"></div>
   </section>
+  <aside id="queue-pane">
+    <div class="pane-title" id="chat-title">Conversa</div>
+    <div id="activity-box" hidden>
+      <div id="activity-now"><span class="dot"></span><span id="activity-now-text"></span></div>
+      <div id="activity-prev" hidden>✓ <span id="activity-prev-text"></span></div>
+    </div>
+    <div id="queue-panel"></div>
+    <div id="instruction-pane" class="only-project">
+      <div id="instr-context">instrução geral</div>
+      <textarea id="instr-text" placeholder="o que fazer..."></textarea>
+      <button id="instr-send" title="Enviar instrução pro Claude (Ctrl+Enter). Ctrl+Z cancela o último pedido">Enviar</button>
+    </div>
+  </aside>
 </main>
 <footer class="only-edicao">
   <canvas id="timeline" title="Clique num clipe = preview; roda do mouse = zoom; arrastar fundo = pan; arrastar borda de clipe (com zoom) = ajuste fino ±2s"></canvas>
 </footer>
 <div id="modal" hidden></div>
+<div id="lightbox" hidden></div>
 <script src="app.js"></script>
+<script src="chat.js"></script>
+<script src="midia.js"></script>
+<script src="docs.js"></script>
+<script src="novo.js"></script>
 <script src="library.js"></script>
 <script src="board.js"></script>
 <script src="folha.js"></script>

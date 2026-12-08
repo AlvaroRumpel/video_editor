@@ -47,7 +47,7 @@ function renderStepper() {
   if (!q || !q.etapas.length) { box.innerHTML = '<span class="step-tag">sem etapas</span>'; return; }
   box.innerHTML = q.etapas.map(e =>
     `<button class="step st-${e.status}" data-etapa="${escapeHtml(e.id)}" title="${STATUS_LABEL[e.status] || e.status}">` +
-    `${e.status === 'espera' ? '❓ ' : ''}${escapeHtml(e.rotulo)}</button>`).join('') +
+    `${escapeHtml(e.rotulo)}</button>`).join('') +
     (q.sem_historico ? '<span class="step-tag">sem histórico</span>' : '');
 }
 
@@ -108,7 +108,7 @@ const boardDrafts = {};
 const draftKey = t => t.dataset.pid + ':' + t.dataset.qid;   // pid gravado no DOM: troca de projeto não mistura
 
 function renderBoard() {
-  const box = el('tab-board');
+  const box = el('board-body');
   box.querySelectorAll('.board-reply-input').forEach(t => { boardDrafts[draftKey(t)] = t.value; });
   const ae = document.activeElement;
   const foco = ae && ae.classList.contains('board-reply-input')

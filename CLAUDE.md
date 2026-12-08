@@ -57,6 +57,13 @@ em vez de sobrescrever o objeto inteiro.
    `fNNN: <texto>`/`tNN: <texto>`, gramática em `Formatos/dublagem.md`). Resposta só com
    tokens (sem `ok`) continua válida. Pedido da fila global (ex.: referencia):
    criar o pedido com `folha` na fila do projeto (a folha só abre de lá).
+   Escolha com mídia que não tem folha (thumbnail, trilha, prompt, amostra, qualquer
+   "qual destes?"): gravar no pedido `"anexos": [{"path": "<relativo ao projeto ou assets/...>",
+   "legenda": "<curta>"}]` e, quando as respostas forem fechadas, `"opcoes": ["A", "B", "C"]`.
+   A conversa do projeto mostra imagem/vídeo/áudio inline e os botões; o clique volta em
+   `reply`. Só na fila do projeto (pedido da fila global: abrir um na fila do projeto).
+   Nunca mandar o usuário abrir arquivo por caminho nem perguntar só no chat.
+   `historico` do pedido (rodadas anteriores) é da UI: preservar ao reescrever.
 5. Tarefa longa (ex.: novo-projeto): manter `status: "executing"` e ir
    atualizando `resultado` com o status atual em uma frase curta a cada
    etapa concluída ("transcrevendo...", "gerando animações 2/5..."). A UI
@@ -185,4 +192,8 @@ Vídeo de referência (Reel/Short) = inspiração de mecanismo, nunca cópia; UR
 
 - Confirmação de estratégia do video-use continua valendo (via waiting_reply).
 - UI nunca edita edl.json; toda mutação passa por aqui.
-- Progresso de render: atualizar `state.json` por segmento concluído.
+- Progresso de render: atualizar `state.json` por segmento concluído. `render` aceita também
+  `seg`, `total` (segmento atual/total) e `log` (última linha); preencher quando souber.
+- Thumbnail escolhida: gravar `state.json.thumbnail` = caminho relativo (ex.: `thumbs/c.png`) — a Visão mostra.
+- `instrucao` com `target: {doc, trecho}` = mudança pedida num doc pela aba Docs; o usuário também
+  edita `.md` direto pela UI — reler o arquivo antes de reescrever.

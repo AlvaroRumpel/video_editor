@@ -2,7 +2,7 @@
 // com filtros e replay — o servidor manda um quadro resumido por evento, o cliente só indexa.
 const LINHA_TIPOS = ['etapa', 'decisao', 'pergunta', 'resposta', 'custo'];
 const LINHA_ROT = { etapa: 'etapas', decisao: 'decisões', pergunta: 'perguntas', resposta: 'respostas', custo: 'custos' };
-const LINHA_ICO = { etapa: '▸', decisao: '◆', pergunta: '❓', resposta: '↩', custo: '$' };
+const LINHA_ICO = { etapa: '▸', decisao: '◆', pergunta: '?', resposta: '↩', custo: '$' };
 const LINHA_STATUS = { inicio: 'início', fim: 'fim', espera: 'espera', pulada: 'pulada', falha: 'falha' };
 let linhaDados = { pid: null, eventos: [], quadros: [] };
 const linhaFiltro = { tipos: new Set(LINHA_TIPOS), assunto: null };

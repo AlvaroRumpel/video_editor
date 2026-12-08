@@ -94,7 +94,9 @@ def test_hash_vazio_vai_para_biblioteca(page, ui_url):
 def test_biblioteca_card_abre_projeto(page, ui_url):
     page.goto(ui_url + "/#/", wait_until="domcontentloaded")
     page.wait_for_selector(".lib-card")
-    assert page.locator(".lib-card").count() == 2
+    assert page.locator(".lib-card").count() == 1   # edit-raw é vazio: escondido por padrão
+    page.click(".lib-chip[data-vazios]")
+    page.wait_for_function("document.querySelectorAll('.lib-card').length === 2")
     card = page.locator(".lib-card", has_text="edit-fake")
     assert card.locator(".lib-dots i").count() == 3
     assert "cortes" in card.locator(".lib-atual").inner_text()
@@ -120,6 +122,7 @@ def test_biblioteca_projeto_aninhado(page, ui_url, fake_root):
     aninhado = fake_root / "edit" / "shorts" / "marca" / "proj-x" / "ui"
     aninhado.mkdir(parents=True)
     page.goto(ui_url + "/#/", wait_until="domcontentloaded")
+    page.fill("#lib-busca", "proj-x")   # vazio: só a busca encontra
     page.wait_for_selector(".lib-card >> text=marca/proj-x")
     page.click(".lib-card >> text=marca/proj-x")
     page.wait_for_function("document.body.dataset.route === 'project'")
