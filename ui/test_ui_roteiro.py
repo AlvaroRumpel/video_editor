@@ -69,3 +69,12 @@ def test_edicao_sobrevive_a_rerender(page, ui_url, fake_root):
     page.evaluate("renderRoteiro()")
     page.wait_for_function("!document.getElementById('rot-stale').hidden")
     assert page.input_value("#rot-ta") == "rascunho meu"
+
+
+def test_clique_na_etiqueta_abre_a_pesquisa_no_fato(page, ui_url, fake_root):
+    (fake_root / "edit-fake" / "pesquisa.md").write_text("# Pesquisa\n\n- [F12] dado oficial do fato\n", encoding="utf-8")
+    _abre(page, ui_url, fake_root)
+    page.wait_for_selector(".rot-tag")
+    page.click(".rot-tag")
+    page.wait_for_selector("#rot-main.pesq")
+    assert "dado oficial" in page.inner_text(".rot-flash")

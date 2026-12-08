@@ -65,3 +65,13 @@ def test_edicao_sobrevive_a_rerender(page, ui_url, fake_root):
     page.press("#yt-ta", "Control+s")
     page.wait_for_function("!document.getElementById('yt-dirty') || document.getElementById('yt-dirty').hidden")
     assert (fake_root / "edit-fake" / "publicacao.md").read_text(encoding="utf-8") == "rascunho meu"
+
+
+def test_copiar_poe_o_texto_na_area_de_transferencia(page, ui_url, fake_root):
+    (fake_root / "edit-fake" / "publicacao.md").write_text(PUB, encoding="utf-8")
+    page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    _abre(page, ui_url, ".yt-btn[data-c]")
+    b = page.locator(".yt-btn[data-c]").first
+    b.click()
+    page.wait_for_function("document.querySelector('.yt-btn[data-c]').textContent === 'copiado'")
+    assert page.evaluate("navigator.clipboard.readText()").strip() != ""

@@ -79,6 +79,18 @@ async function route() {
 }
 
 window.addEventListener('hashchange', route);
+// fechar/recarregar com edição não salva (Docs, Roteiro, YouTube): o navegador pergunta antes
+window.addEventListener('beforeunload', ev => { if (D.dirty || R.dirty || Y.dirty) ev.preventDefault(); });
+// cor do tema para o canvas da timeline; `a` = opacidade em %
+const CORES = new Map();
+function cor(nome, a) {
+  const k = nome + (a || '');
+  if (!CORES.has(k)) {
+    const c = getComputedStyle(document.documentElement).getPropertyValue(nome).trim();
+    CORES.set(k, a ? `color-mix(in srgb, ${c} ${a}%, transparent)` : c);
+  }
+  return CORES.get(k);
+}
 // aba clicável antes do load terminar (href só é preenchido em renderTabs)
 el('tabs').addEventListener('click', e => {
   const a = e.target.closest('a[data-tab]');
@@ -320,10 +332,10 @@ function queueTargetsSegment(queue, i) {
 }
 
 function drawRuler(w, h) {
-  ctx.fillStyle = '#1e1e1e';
+  ctx.fillStyle = cor('--bg');
   ctx.fillRect(0, 0, w, h);
-  ctx.strokeStyle = '#3c3c3c';
-  ctx.fillStyle = '#ccc';
+  ctx.strokeStyle = cor('--border-strong');
+  ctx.fillStyle = cor('--text-dim');
   ctx.font = '10px system-ui';
   ctx.textBaseline = 'top';
   const interval = niceInterval(view.pxPerSec);
@@ -348,18 +360,18 @@ function drawV(y, h) {
     const x0 = (r.start - view.t0) * view.pxPerSec;
     const x1 = (r.end - view.t0) * view.pxPerSec;
     const w = Math.max(1, x1 - x0);
-    ctx.fillStyle = '#3c3c3c';
+    ctx.fillStyle = cor('--border-strong');
     ctx.fillRect(x0, y, w, h);
     if (aprovacoes.has(i)) {
-      ctx.fillStyle = 'rgba(76,175,80,0.35)';
+      ctx.fillStyle = cor('--ok', 35);
       ctx.fillRect(x0, y, w, h);
     }
     if (queueTargetsSegment(queue, i)) {
-      ctx.fillStyle = 'rgba(230,162,60,0.4)';
+      ctx.fillStyle = cor('--accent', 40);
       ctx.fillRect(x0, y, w, h);
     }
     ctx.lineWidth = i === S.selected ? 2 : 1;
-    ctx.strokeStyle = i === S.selected ? '#4f8cff' : '#555';
+    ctx.strokeStyle = i === S.selected ? cor('--run') : cor('--border-strong');
     ctx.strokeRect(x0 + 0.5, y + 0.5, Math.max(0, w - 1), h - 1);
     drawn++;
   }
@@ -377,7 +389,7 @@ function drawA(y, h) {
   const tEnd = view.t0 + layout.cssW / view.pxPerSec;
   const i0 = Math.max(0, Math.floor((tStart / dur) * n) - 1);
   const i1 = Math.min(n - 1, Math.ceil((tEnd / dur) * n) + 1);
-  ctx.strokeStyle = '#4f8cff';
+  ctx.strokeStyle = cor('--run');
   ctx.lineWidth = 1;
   ctx.beginPath();
   for (let i = i0; i <= i1; i++) {
@@ -399,11 +411,11 @@ function drawT(y, h) {
     const x1 = (p.end - view.t0) * view.pxPerSec;
     if (x1 < 0 || x0 > layout.cssW) continue;
     const w = Math.max(1, x1 - x0);
-    ctx.fillStyle = 'rgba(79,140,255,0.12)';
+    ctx.fillStyle = cor('--run', 12);
     ctx.fillRect(x0, y, w, h - 2);
-    ctx.strokeStyle = '#3c3c3c';
+    ctx.strokeStyle = cor('--border-strong');
     ctx.strokeRect(x0 + 0.5, y + 0.5, Math.max(0, w - 1), h - 3);
-    ctx.fillStyle = '#ccc';
+    ctx.fillStyle = cor('--text-dim');
     ctx.fillText(truncateText(p.text || '', w - 4), x0 + 2, y + 2);
   }
 }
@@ -424,9 +436,9 @@ function drawFX(y, h) {
     const x1 = (r.end - view.t0) * view.pxPerSec;
     if (x1 < 0 || x0 > layout.cssW) continue;
     const w = Math.max(1, x1 - x0);
-    ctx.fillStyle = 'rgba(230,162,60,0.5)';
+    ctx.fillStyle = cor('--accent', 50);
     ctx.fillRect(x0, y, w, bandH - 2);
-    ctx.fillStyle = '#e6a23c';
+    ctx.fillStyle = cor('--accent');
     ctx.fillText(`${z.toFixed(2)}x`, x0 + 2, y + 1);
   }
 
@@ -440,9 +452,9 @@ function drawFX(y, h) {
     const x1 = (srcEnd - view.t0) * view.pxPerSec;
     if (x1 < 0 || x0 > layout.cssW) continue;
     const w = Math.max(1, x1 - x0);
-    ctx.fillStyle = (o.file || '').startsWith('broll/out/') ? 'rgba(255,170,60,0.55)' : 'rgba(79,140,255,0.4)';
+    ctx.fillStyle = (o.file || '').startsWith('broll/out/') ? cor('--accent', 55) : cor('--run', 40);
     ctx.fillRect(x0, oy, w, bandH - 2);
-    ctx.fillStyle = '#ccc';
+    ctx.fillStyle = cor('--text-dim');
     ctx.fillText(truncateText(o.file || '', w - 4), x0 + 2, oy + 1);
   }
 
@@ -456,9 +468,9 @@ function drawFX(y, h) {
     const x1 = (srcEnd - view.t0) * view.pxPerSec;
     if (x1 < 0 || x0 > layout.cssW) continue;
     const w = Math.max(1, x1 - x0);
-    ctx.fillStyle = 'rgba(76,175,80,0.25)';
+    ctx.fillStyle = cor('--ok', 25);
     ctx.fillRect(x0, sy, w, bandH - 2);
-    ctx.fillStyle = '#ccc';
+    ctx.fillStyle = cor('--text-dim');
     ctx.fillText(truncateText(s.text || '', w - 4), x0 + 2, sy + 1);
   }
 }
@@ -469,7 +481,7 @@ function drawPlayhead(cssH) {
   const t = outToSrc(player.currentTime || 0);
   const x = (t - view.t0) * view.pxPerSec;
   if (x < 0 || x > layout.cssW) return;
-  ctx.strokeStyle = '#e05252';
+  ctx.strokeStyle = cor('--fail');
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(x, 0);
@@ -487,7 +499,7 @@ function renderTimeline() {
   if (canvas.width !== pxW) canvas.width = pxW;
   if (canvas.height !== pxH) canvas.height = pxH;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = '#252526';
+  ctx.fillStyle = cor('--panel');
   ctx.fillRect(0, 0, cssW, cssH);
 
   const rulerH = 20;
@@ -515,14 +527,14 @@ function drawEdgeGhost() {
   const x = (t - view.t0) * view.pxPerSec;
   const deltaMs = Math.round(drag.deltaSec * 1000);
   ctx.save();
-  ctx.strokeStyle = '#e6a23c';
+  ctx.strokeStyle = cor('--accent');
   ctx.setLineDash([4, 3]);
   ctx.beginPath();
   ctx.moveTo(x, layout.vY);
   ctx.lineTo(x, layout.vY + layout.vH);
   ctx.stroke();
   ctx.setLineDash([]);
-  ctx.fillStyle = '#e6a23c';
+  ctx.fillStyle = cor('--accent');
   ctx.font = '10px system-ui';
   ctx.textBaseline = 'bottom';
   ctx.fillText(`${deltaMs > 0 ? '+' : ''}${deltaMs}ms`, x + 4, layout.vY);
