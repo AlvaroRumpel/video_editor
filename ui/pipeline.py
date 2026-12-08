@@ -23,7 +23,14 @@ def atomic_write_json(path: Path, obj) -> None:
     tmp = path.with_suffix(path.suffix + ".tmp")
     tmp.write_text(json.dumps(obj, ensure_ascii=False, indent=1),
                    encoding="utf-8")
-    os.replace(tmp, path)
+    for n in range(20):   # Windows: replace falha com PermissionError enquanto outro processo lê o destino
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            if n == 19:
+                raise
+            time.sleep(0.05)
 
 
 def find_projects(root: Path) -> list[dict]:

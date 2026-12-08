@@ -88,7 +88,7 @@ Cada etapa: `eventos.py etapa <proj> <id> inicio` e `fim --nota` (ver "Etapas" d
    | `lista` | A B | `itens[]`, `label` |
    | `chip` | D | `texto` |
    | `palavra` | C | `texto` (exige `mascara` na cena) |
-   | `imagem` | E | `arquivo`, `credito`, `grifo` `[x,y,w,h]` em frações da imagem |
+   | `imagem` | E, B | `arquivo`, `credito`, `grifo` `[x,y,w,h]` em frações da imagem; `rola` (0–1] = imagem alta na largura da caixa, rolando. Trecho em que a pessoa lê a matéria sem olhar pra câmera: layout B + `"sem_camera": true` na cena + `rola` (matéria em tela cheia, sem a bolha) |
    | `video` | F | `arquivo`, `moldura` `celular`/`browser` |
 
    Com cena C: `python ui/falado.py mascaras <proj>` antes de validar (rembg `u2net_human_seg`, grava

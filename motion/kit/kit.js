@@ -395,6 +395,10 @@
     grao(tema);
     let ini = 0;
     D.cenas.forEach((cena, i) => {
+      // falado: a cena é presa ao tempo da câmera (ini/fim do cenas.json). Arredondar dur por quadro e somar
+      // acumulava deriva (0,15 s em 2 min) e a máscara do C saía atrasada da câmera = pessoa duplicada
+      const preso = cena.tipo === "falado" && cena.ini != null;
+      if (preso) ini = cena.ini;
       const layer = document.getElementById(cena.id);
       const entra = i > 0 ? D.cenas[i - 1].saida : null;
       const c = { tl, layer, el: layer.querySelector(".k-conteudo"), tema, ini, W: D.largura || 1080, H: D.altura || 1920,
@@ -412,7 +416,7 @@
       const min = quadro(fim - ini + (cena.tipo === "endcard" ? 1.2 : 0.8) + saida);
       let dur = min;
       if (cena.dur != null) {
-        dur = quadro(cena.dur);
+        dur = preso ? cena.dur : quadro(cena.dur);
         if (dur + 1e-6 < min) {
           if (cena.dur_piso) dur = min;   // dur é piso (vídeo narrado): estica até caber a animação
           else erros.push({ id: cena.id, motivo: `dur ${cena.dur}s abaixo do mínimo ${min.toFixed(2)}s` });

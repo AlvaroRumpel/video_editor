@@ -94,6 +94,7 @@
     KIT.pintor((t) => {
       const [i, j, p] = fase(t), c = caixa(t), q = mix(cenas[i].camera_px, cenas[j].camera_px, p);
       px(cam, c);
+      cam.style.opacity = cenas[idx(t)].sem_camera ? 0 : 1;   // trecho lido: só a matéria na tela
       cam.style.borderRadius = `${c.raio}px`;
       cam.style.boxShadow = c.borda ? `0 0 0 ${c.borda}px #4D8DFF` : "none";
       Object.assign(vid.style, { left: `${q.x}px`, top: `${q.y}px`, width: `${fw * q.escala}px`, height: `${fh * q.escala}px` });
@@ -134,11 +135,11 @@
   }
 
   // área útil do painel: dentro da borda, da safe area e acima da câmera/legenda que estiverem embaixo
-  function area(g) {
+  function area(g, semCam) {
     const p = g.painel, [x0, y0, x1, y1] = G.safe;
     const L = Math.max(p.x + 70, x0), T = Math.max(p.y + 70, y0), R = Math.min(p.x + p.w - 70, x1);
     let B = Math.min(p.y + p.h - 70, y1);
-    for (const o of [g.camera, g.legenda]) if (o.x < R && o.x + o.w > L && o.y > T) B = Math.min(B, o.y - 40);
+    for (const o of semCam ? [g.legenda] : [g.camera, g.legenda]) if (o.x < R && o.x + o.w > L && o.y > T) B = Math.min(B, o.y - 40);
     return { x: L, y: T, w: R - L, h: B - T };
   }
 
@@ -250,6 +251,17 @@
       const gr = el("i", "f-grifo");
       Object.assign(gr.style, { left: `${gx * 100}%`, top: `${gy * 100}%`, width: `${gw * 100}%`, height: `${gh * 100}%` });
       mold.appendChild(gr);
+      if (b.rola && !b.grifo) gr.remove();
+      if (b.rola) {   // matéria rolando: imagem na largura da caixa, sobe rola × (o que sobra embaixo) durante o beat
+        cx.style.alignItems = "flex-start";
+        for (const e of [mold, img]) Object.assign(e.style, { maxHeight: "none", width: "100%" });
+        x.anim((r) => {
+          const sobra = Math.max(0, mold.offsetHeight - cx.clientHeight);
+          mold.style.transform = `translateY(${-sobra * b.rola * prog(r, 0.6, Math.max(0.1, x.dur - 1.2))}px)`;
+          gr.style.transform = `scaleX(${easeOut(prog(r, 0.9, 0.6))})`;
+        });
+        return;
+      }
       // zoom em direção ao grifo sem tirá-lo da imagem: escala cabe o grifo; origem = centro, puxada para o
       // intervalo em que o grifo escalado fica dentro de [0, 1] (no limite, a borda do grifo encosta na da imagem)
       const zs = Math.max(1, Math.min(1.35, 1 / gw, 1 / gh));
@@ -309,7 +321,7 @@
       const prox = bs.slice(k + 1).find((o) => o.b.faz !== "chip");   // chips se acumulam (esquerda/direita)
       const ate = b.faz === "chip" || !prox ? cena.fim : prox.t;
       const g = G.geo[cena.layout];
-      const x = { anims: [], extra: [], alvo: null, ordem: b.faz === "chip" ? chips++ : 0, area: g.painel ? area(g) : null,
+      const x = { anims: [], extra: [], alvo: null, ordem: b.faz === "chip" ? chips++ : 0, area: g.painel ? area(g, cena.sem_camera) : null, dur: ate - t,
                   anim(fn) { this.anims.push(fn); } };
       const w = el("div", "f-beat");
       if (x.area) px(w, x.area);

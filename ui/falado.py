@@ -81,7 +81,7 @@ def legendas(palavras, ini, fim, destaques, max_pal=3, pausa=0.35):
 
 
 FAZ = {"titulo": "ABEF", "numero": "ABEF", "barras": "AB", "fluxo": "AB", "lista": "AB", "chip": "D",
-       "palavra": "C", "imagem": "E", "video": "F"}
+       "palavra": "C", "imagem": "BE", "video": "F"}
 LIMITE_LAYOUT = {"9:16": 6.0, "16:9": 12.0}
 EXT = {"imagem": (".png", ".jpg", ".jpeg"), "video": (".mp4", ".webm")}   # o que o Chromium do render abre
 TOL = 0.01
@@ -204,6 +204,8 @@ def _campos(b):
             out.append("destaque precisa ser uma das caixas ou índice válido")
     elif faz == "lista" and not lista_txt(b.get("itens")):
         out.append("itens precisa ser lista de textos")
+    elif faz == "imagem" and "rola" in b and not (motion._num(b["rola"]) and 0 < b["rola"] <= 1):
+        out.append("rola precisa ser fração (0 a 1] do que sobra da imagem abaixo da caixa")
     elif faz == "imagem" and "grifo" in b:
         g = b["grifo"]
         if not (isinstance(g, list) and len(g) == 4 and all(motion._num(v) and v <= 1 for v in g)
@@ -239,7 +241,7 @@ def mascara(proj, cena, _remove=None, camera="corte.mp4"):
     dest.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(cena["ini"]), "-t", str(cena["fim"] - cena["ini"]),
-                        "-i", str(proj / camera), "-r", "30", str(Path(tmp) / "%05d.png")], check=True)
+                        "-i", str(proj / camera), "-vf", "fps=30", str(Path(tmp) / "%05d.png")], check=True)   # -r 30 na saída adianta 1 quadro: máscara atrasada = pessoa duplicada
         for f in sorted(Path(tmp).glob("*.png")):
             _remove(Image.open(f).convert("RGB")).save(f)
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-framerate", "30", "-i", str(Path(tmp) / "%05d.png"),
