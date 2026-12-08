@@ -105,6 +105,7 @@ function renderHero() {
     fetchMidia(pid).then(d => {
       if (M.hero.key !== key || S.pid !== pid) return;   // resposta atrasada
       M.hero.data = d; paintHero();
+      if (!document.querySelector('#card-thumbnail .thumb-ops')) renderThumbs();
     }).catch(() => {   // rota nova ausente = servidor antigo no ar
       const v = box.querySelector('.hero-vid');
       if (v && !v.querySelector('video')) v.innerHTML = `<div class="hero-empty dim">${SERVIDOR_VELHO}</div>`;
@@ -220,4 +221,27 @@ function paintMidia() {
   }));
   box.querySelectorAll('.m-chip').forEach(b => b.onclick = () => { M.filtro = b.dataset.tipo; paintMidia(); });
   box.querySelectorAll('.m-img').forEach(f => f.onclick = () => openLightbox(imgs, +f.dataset.i));
+}
+
+// ---- Opções de thumbnail no cartão da etapa (Visão) ----
+// thumbs/*.png|jpg do projeto; a escolhida (state.thumbnail) fica marcada; "usar esta" grava no state.
+function renderThumbs() {
+  const card = document.getElementById('card-thumbnail'), d = M.hero.data;
+  if (!card || !d || M.hero.pid !== S.pid) return;
+  const ops = d.arquivos.filter(a => a.tipo === 'image' && a.pasta === 'thumbs' && !/^previa|^frame/i.test(nomeArq(a.path)));
+  if (!ops.length) return;
+  const pid = S.pid, atual = (S.proj.state || {}).thumbnail || '';
+  const itens = ops.map(a => ({ url: mediaUrl(a.path, pid), tipo: 'image', legenda: a.path }));
+  const box = document.createElement('div');
+  box.className = 'thumb-ops';
+  box.innerHTML = ops.map((a, i) => `<figure class="thumb-op${a.path === atual ? ' on' : ''}">
+      <img src="${escapeHtml(itens[i].url)}" alt="" data-i="${i}" loading="lazy" title="clique para ampliar">
+      <figcaption>${escapeHtml(nomeArq(a.path))}${a.path === atual ? ' · <b>escolhida</b>' : ` <button class="thumb-usar" data-path="${escapeHtml(a.path)}">usar esta</button>`}</figcaption>
+    </figure>`).join('');
+  box.onclick = ev => {
+    const img = ev.target.closest('img'), b = ev.target.closest('.thumb-usar');
+    if (img) openLightbox(itens, +img.dataset.i);
+    if (b) postJSON('/api/state', { id: pid }, { thumbnail: b.dataset.path }).then(() => loadProject(pid));
+  };
+  card.appendChild(box);
 }

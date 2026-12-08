@@ -16,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 import budget
 import eventos
 import folha
+import limpeza
 import md_min
 import pipeline
 import waveform as wf
@@ -569,6 +570,26 @@ def budget_put(request: Request, body: dict):
                 cur_tp[k] = v
     pipeline.atomic_write_json(path, cur)
     return budget.ler_budget(_root(request))
+
+
+@app.get("/api/disco")
+def disco(request: Request, id: str):
+    """O que ocupa espaço no projeto e o que dá para regenerar (regras em limpeza.py)."""
+    return limpeza.listar(_proj(request, id), _root(request))
+
+
+@app.post("/api/disco/apagar")
+def disco_apagar(request: Request, id: str, body: dict):
+    """Manda itens intermediario/versao_antiga para a Lixeira. Um item inválido recusa a lista toda."""
+    proj = _proj(request, id)
+    motivo = limpeza.ocupado(proj)
+    if motivo:
+        raise HTTPException(409, f"{motivo}: tente depois")
+    try:
+        rels = limpeza.validar(proj, _root(request), body.get("paths"))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return limpeza.apagar(proj, rels)
 
 
 WATCH = {"edl": "edl.json", "queue": "ui/queue.json",

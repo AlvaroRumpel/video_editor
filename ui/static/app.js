@@ -17,7 +17,7 @@ const putJSON = (path, params, body) =>
 const escapeHtml = s => String(s).replace(/[&<>"']/g,
   c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-const TABS = ['board', 'edicao', 'aprovacao', 'midia', 'docs', 'custos', 'linha'];
+const TABS = ['board', 'roteiro', 'edicao', 'aprovacao', 'midia', 'youtube', 'docs', 'custos', 'disco', 'linha'];
 const FOLHAS = ['broll', 'clips', 'conceitos', 'overlays', 'layouts', 'traducao'];   // campo `folha` do pedido waiting_reply
 const STATUS_LABEL = { pendente: 'pendente', andamento: 'em andamento', fim: 'ok',
   espera: 'esperando você', pulada: 'pulada', falha: 'falha' };
@@ -677,8 +677,11 @@ function renderAll() {
   renderProgress();
   renderBudget();
   const tab = body.dataset.tab;
-  if (tab === 'board') { renderEscolha(); renderHero(); renderBoard(); }
+  if (tab === 'board') { renderEscolha(); renderHero(); renderBoard(); renderThumbs(); }
   if (tab === 'midia') renderMidia();
+  if (tab === 'roteiro') renderRoteiro();
+  if (tab === 'youtube') renderYoutube();
+  if (tab === 'disco') renderDisco();
   if (tab === 'custos') renderCustosTab();
   if (tab === 'aprovacao') renderFolha();
   if (tab === 'linha' && linhaDados.pid !== S.pid) renderLinha(true);   // 1º load do projeto; mudanças vêm pelo SSE
@@ -704,8 +707,11 @@ function renderTabs() {
 
 function renderTab(tab, prev) {
   renderTabs();
-  if (tab === 'board') { renderEscolha(); renderHero(); renderBoard(); }
+  if (tab === 'board') { renderEscolha(); renderHero(); renderBoard(); renderThumbs(); }
   else if (tab === 'midia') renderMidia();
+  else if (tab === 'roteiro') renderRoteiro();
+  else if (tab === 'youtube') renderYoutube();
+  else if (tab === 'disco') renderDisco();
   else if (tab === 'custos') renderCustosTab();
   else if (tab === 'linha') renderLinha(true);
   else if (tab === 'docs') { S.docsPid = S.pid; renderDocsTab(); }

@@ -671,3 +671,6 @@ body[data-tab="linha"] #tab-linha { display: flex; flex-direction: column; }
 
 /* aba de consulta rara: discreta, à direita */
 #tabs a.tab-menor { margin-left: auto; font-size: 12px; opacity: .7; }
+
+body[data-tab="roteiro"] #tab-roteiro, body[data-tab="youtube"] #tab-youtube, body[data-tab="disco"] #tab-disco { display: block; }
+#tabs a.tab-menor ~ a.tab-menor { margin-left: 0; }
