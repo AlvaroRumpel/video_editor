@@ -134,7 +134,8 @@ MEDIA_EXT = {".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktim
              ".gif": "image/gif"}
 MEDIA_RAIZ = {"_assets": "assets", "_export": "Export"}   # pastas da raiz liberadas além do projeto
 MIDIA_PULA = {"ui", "transcripts", "cache", "fontes", "node_modules", ".git", "__pycache__"}
-MIDIA_MAX = 400
+MIDIA_MAX = 1500
+MIDIA_POR_PASTA = 60
 
 
 def _media_base(request: Request, id: str) -> Path:
@@ -163,6 +164,8 @@ def media(request: Request, id: str, path: str):
 
 
 def _lista_midia(base: Path, fundo: int = 2) -> list:
+    """Mídia até `fundo` níveis. Arquivos da pasta antes das subpastas (raiz primeiro) e teto por
+    pasta: uma pasta de intermediários (centenas de segmentos) não esconde o resto."""
     out = []
 
     def anda(d: Path, nivel: int):
@@ -170,20 +173,24 @@ def _lista_midia(base: Path, fundo: int = 2) -> list:
             filhos = sorted(d.iterdir())
         except OSError:
             return
+        n = 0
         for p in filhos:
-            if len(out) >= MIDIA_MAX:
-                return
-            if p.is_dir():
-                if nivel < fundo and p.name not in MIDIA_PULA and not p.name.startswith("."):
+            if n >= MIDIA_POR_PASTA or len(out) >= MIDIA_MAX:
+                break
+            if p.is_dir() or not _tipo_midia(p):
+                continue
+            try:
+                st = p.stat()
+            except OSError:
+                continue
+            rel = p.relative_to(base).as_posix()
+            out.append({"path": rel, "tipo": _tipo_midia(p), "pasta": rel.rsplit("/", 1)[0] if "/" in rel else "",
+                        "mtime": st.st_mtime, "bytes": st.st_size})
+            n += 1
+        if nivel < fundo:
+            for p in filhos:
+                if p.is_dir() and p.name not in MIDIA_PULA and not p.name.startswith("."):
                     anda(p, nivel + 1)
-            elif _tipo_midia(p):
-                try:
-                    st = p.stat()
-                except OSError:
-                    continue
-                rel = p.relative_to(base).as_posix()
-                out.append({"path": rel, "tipo": _tipo_midia(p), "pasta": rel.rsplit("/", 1)[0] if "/" in rel else "",
-                            "mtime": st.st_mtime, "bytes": st.st_size})
 
     anda(base, 0)
     return out

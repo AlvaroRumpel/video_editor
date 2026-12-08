@@ -130,7 +130,7 @@ function paintHero() {
     vid.innerHTML = '<div class="hero-empty dim">ainda sem render</div>'; meta.textContent = '';
   }
   // amostras, rascunhos e versões anteriores: os outros vídeos do projeto, mais recentes primeiro
-  const outros = d ? d.arquivos.filter(x => x.tipo === 'video' && x.path !== d.principal).sort((x, y) => y.mtime - x.mtime).slice(0, 8) : [];
+  const outros = d ? d.arquivos.filter(x => x.tipo === 'video' && x.path !== d.principal && (x.pasta === '' || /^amostras?(\/|$)/.test(x.pasta))).sort((x, y) => y.mtime - x.mtime).slice(0, 8) : [];
   const ob = box.querySelector('.hero-outros'), okey = outros.map(x => x.path + x.mtime).join('|');
   if (ob.dataset.k !== okey) {
     ob.dataset.k = okey;

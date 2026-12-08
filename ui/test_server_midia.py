@@ -68,3 +68,16 @@ def test_reply_guarda_historico_e_consome_anexos(client, fake_root):
     assert [(h["de"], h["texto"]) for h in e["historico"]] == [("claude", "qual das 3?"), ("voce", "A")]
     assert e["historico"][0]["anexos"] == [{"path": "thumbs/a.png"}]
     assert "anexos" not in e and "opcoes" not in e and e["status"] == "pending"
+
+
+def test_midia_pasta_cheia_nao_esconde_o_resto(client, fake_root):
+    proj = fake_root / "edit-fake"
+    (proj / "clips_zoom").mkdir()
+    for i in range(80):
+        (proj / "clips_zoom" / f"seg_{i:03}.mp4").write_bytes(b"x")
+    (proj / "thumbs").mkdir()
+    (proj / "thumbs" / "a.png").write_bytes(b"p")
+    arqs = client.get("/api/midia", params={"id": "edit-fake"}).json()["arquivos"]
+    assert arqs[0]["pasta"] == ""                                   # raiz primeiro
+    assert sum(a["pasta"] == "clips_zoom" for a in arqs) == 60      # teto por pasta
+    assert any(a["path"] == "thumbs/a.png" for a in arqs)
