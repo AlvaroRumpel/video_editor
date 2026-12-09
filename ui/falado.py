@@ -179,6 +179,11 @@ def _campos(b):
     lista_txt = lambda v: isinstance(v, list) and v and all(motion._str(x) for x in v)
     if "label" in b and not txt(b["label"]):
         out.append("label precisa ser texto")
+    if faz == "titulo" and "carimbo" in b:      # MITO/VERDADE batendo sobre a afirmação
+        if not motion._str(b["carimbo"]):
+            out.append("carimbo precisa ser texto")
+        if "carimbo_s" in b and not motion._num(b["carimbo_s"], b.get("s", 0)):
+            out.append("carimbo_s precisa ser número >= s")
     if faz in ("titulo", "chip", "palavra") and not motion._str(b.get("texto")):
         out.append("texto obrigatório")
     elif faz == "numero":
@@ -353,7 +358,12 @@ def render(proj, rascunho=False):
     tmp = out.with_name(f".{out.stem}.voz.mp4")
     tmp2 = out.with_name(f".{out.stem}.sfx.mp4")
     tmp3 = out.with_name(f".{out.stem}.tmp.mp4")    # final pronto só via os.replace: falha não pisa num final bom
+    tmp4 = out.with_name(f".{out.stem}.trilha.mp4")
     cues = proj / "cues.json"
+    try:
+        som = json.loads((proj / "ui" / "state.json").read_text(encoding="utf-8")).get("audio") or {}
+    except (OSError, ValueError):
+        som = {}
     try:
         narrado._ff(["-i", r["video"], "-i", str(cam), "-map", "0:v", "-map", "1:a", "-t", f"{r['duracao']:.3f}",
                      "-c:v", "copy", *audio.AAC, str(tmp)])
@@ -361,13 +371,20 @@ def render(proj, rascunho=False):
         if cues.is_file() and json.loads(cues.read_text(encoding="utf-8")):
             if any(not (narrado.SFX_DIR / f"{c['som']}.wav").is_file() for c in json.loads(cues.read_text(encoding="utf-8"))):
                 audio.sfx_kit(narrado.SFX_DIR)
-            audio.mix_sfx(tmp, cues, narrado.SFX_DIR, tmp2)
+            lista = json.loads(cues.read_text(encoding="utf-8"))
+            if som.get("sfx_db") is not None:   # o kit grava -18 dB; o projeto pode subir/baixar todos
+                lista = [{**c, "ganho_db": float(som["sfx_db"])} for c in lista]
+            audio.mix_sfx(tmp, lista, narrado.SFX_DIR, tmp2)
             base = tmp2
+        if som.get("trilha"):               # padrao-youtube-longo.md §8.1: trilha com ducking sob a voz
+            audio.mix_trilha(base, pipeline.ROOT / som["trilha"], tmp4,
+                             nivel_db=float(som.get("nivel_db", -18)), duck_db=float(som.get("duck_db", -8)))
+            base = tmp4
         narrado._ff(["-i", str(base), "-map", "0:v", "-map", "0:a", "-c:v", "copy",
                      "-af", "loudnorm=I=-14:TP=-1:LRA=11", *audio.AAC, "-movflags", "+faststart", str(tmp3)])
         os.replace(tmp3, out)
     finally:
-        for f in (tmp, tmp2, tmp3):
+        for f in (tmp, tmp2, tmp3, tmp4):
             f.unlink(missing_ok=True)
     st = proj / "ui" / "state.json"
     if st.parent.is_dir():          # merge: relê e preserva chaves alheias (ex.: aprovacoes)

@@ -31,6 +31,9 @@
   font-family:var(--k-punch-familia);color:#F4F4F6}
 .f-lbl{font:900 48px var(--k-punch-familia);letter-spacing:.1em;color:#7fb0ff;text-transform:uppercase}
 .f-tit{font:900 104px/1.02 var(--k-punch-familia);letter-spacing:-.02em}
+.f-carimbo{position:absolute;left:50%;top:62%;font:900 130px/1 var(--k-punch-familia);letter-spacing:.04em;padding:14px 40px;
+  border:14px solid currentColor;border-radius:28px;white-space:nowrap;width:max-content;opacity:0;color:#ff4d5e;background:rgba(7,11,22,.55)}
+.f-carimbo.v{color:#3ddc84}
 .f-num{font:900 200px/1 var(--k-punch-familia);letter-spacing:-.03em;white-space:nowrap}
 .f-num span{display:inline-block;border-radius:30px;padding:0 .12em}
 .f-barra{display:flex;flex-direction:column;gap:10px}
@@ -191,7 +194,19 @@
   // ---------- beats: (ctx, b, caixa) -> monta o conteúdo; ctx.anim(fn) registra animação interna (t relativo ao beat)
   const rotulo = (b) => (b.label ? texto(el("div", "f-lbl", b.label)) : null);
   const BEATS = {
-    titulo: (x, b, w) => w.append(...[rotulo(b), texto(el("div", "f-tit", b.texto))].filter(Boolean)),
+    titulo: (x, b, w) => {
+      w.append(...[rotulo(b), texto(el("div", "f-tit", b.texto))].filter(Boolean));
+      if (!b.carimbo) return;
+      // carimbo MITO/VERDADE batendo em cima da afirmação; carimbo_s = segundos na cena (como s)
+      const txt = String(b.carimbo), st = el("div", "f-carimbo" + (/^verdade/i.test(txt) ? " v" : ""), txt.toUpperCase());   // sem texto(): o medidor pegaria o scale/rotate da entrada
+      w.appendChild(st);
+      const dt = (b.carimbo_s ?? b.s) - b.s;
+      x.anim((r) => {
+        const p = prog(r, dt, 0.22);
+        st.style.opacity = r >= dt ? 1 : 0;
+        st.style.transform = `translate(-50%,-50%) rotate(-9deg) scale(${lerp(2.4, 1, easeOut(p))})`;
+      });
+    },
     numero: (x, b, w) => {
       const n = texto(el("div", "f-num")), s = el("span");
       n.appendChild(s);
@@ -327,6 +342,7 @@
       if (x.area) px(w, x.area);
       c.layer.appendChild(w);
       BEATS[b.faz](x, b, w, c, n);
+      if (b.faz === "titulo" && b.carimbo) KIT.cue(cena.ini + (b.carimbo_s ?? b.s) + 0.05, "carimbo", DB);
       const alvo = x.alvo || w, mexe = !x.alvo && b.faz !== "video";   // vídeo: o <video> de fora não acompanharia o translate
       KIT.cue(t, "pop", DB);
       KIT.pintor((tt) => {
